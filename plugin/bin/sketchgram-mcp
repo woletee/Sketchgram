@@ -12,13 +12,18 @@ import sys
 from pathlib import Path
 
 
+def _missing_library(exc: ImportError) -> bool:
+    return isinstance(exc, ModuleNotFoundError) and (exc.name or "").split(".", 1)[0] == "sketchgram"
+
+
 def _main():
     try:
         from sketchgram.mcp_server import main
 
         return main
-    except ImportError:
-        pass
+    except ImportError as exc:
+        if not _missing_library(exc):
+            raise
     repo = Path(__file__).resolve().parents[2]
     src = repo / "src"
     if (src / "sketchgram").is_dir():
@@ -27,8 +32,9 @@ def _main():
             from sketchgram.mcp_server import main
 
             return main
-        except ImportError:
-            pass
+        except ImportError as exc:
+            if not _missing_library(exc):
+                raise
     sys.stderr.write(
         "sketchgram-mcp needs the library and the mcp extra.\n"
         "From this repo: pip install -e '.[mcp]'\n"

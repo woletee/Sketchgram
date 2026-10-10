@@ -1,8 +1,10 @@
 # The spec
 
-A diagram is one mapping. I load it from a dict, a YAML or JSON string, or a path to either. Unknown fields are rejected. `sketchgram.json_schema()` is the JSON Schema (draft 2020-12). The same document is checked in at `src/sketchgram/diagram.schema.json`, and `sketchgram --schema` prints it.
+A diagram is one mapping. The library loads it from a dict, a YAML or JSON string, or a path to either. The MCP tools take a dict or a YAML string and do not open a path. Unknown fields are rejected. `sketchgram.json_schema()` is the JSON Schema (draft 2020-12). The same document is checked in at `src/sketchgram/diagram.schema.json`, and `sketchgram --schema` prints it.
 
-Ids match `^[A-Za-z_][A-Za-z0-9_-]*$`. An id can belong to only one group, block, or note. An arrow `from` or `to`, and a note `attach`, have to name an id that exists.
+Ids match `^[A-Za-z_][A-Za-z0-9_-]*$`. An id can belong to only one group, block, or note. An arrow `from` or `to`, and a note `attach`, have to name an id that exists. `from` and `to` have to be different ids.
+
+The loader does not apply YAML 1.1's extra types. `title: no` stays the word no. `seed: 010` is 10, not octal 8. `gap: 1:30` is not a number.
 
 Colours on groups are `teal`, `orange`, `purple`, `pink`, and `gray`, from the `pastel` palette. Where a field also accepts a hex colour, it is `#` plus six hex digits. Arrow colour and a couple of note colours also accept a palette name.
 
@@ -31,7 +33,7 @@ Colours on groups are `teal`, `orange`, `purple`, `pink`, and `gray`, from the `
 
 ## groups
 
-Groups sit on a grid. If you set no `row` or `col` anywhere, the groups go in one row, in the order you wrote them, and notes sit in a row underneath. One note spans that row and is centred. Once any group or note sets a cell, you are placing things yourself. An item with neither `row` nor `col` drops onto the next free row.
+Groups sit on a grid. If you set no `row` or `col` anywhere, the groups go in one row, in the order you wrote them, and notes sit in a row underneath. One note spans that row and is centred. Once any group or note sets a cell, you are placing things yourself. An item with neither `row` nor `col` drops onto the next free row. If you set only one of `row` or `col`, the other is 0. Two items that land on the same cell draw on top of each other.
 
 | Field | Default | What it does |
 | --- | --- | --- |
@@ -45,8 +47,8 @@ Groups sit on a grid. If you set no `row` or `col` anywhere, the groups go in on
 | `caption` | none | Small lines at the bottom of the frame. |
 | `sub_style` | `muted` | `muted` keeps `sub` quiet. `title` draws it as a second heading. |
 | `flow` | `row` | `row` or `column`. How the blocks sit inside the group. |
-| `row`, `col` | none | Grid cell, from 0. |
-| `colspan`, `rowspan` | `1` | How many cells the group covers. At least 1. |
+| `row`, `col` | none | Grid cell, from 0 to 64. |
+| `colspan`, `rowspan` | `1` | How many cells the group covers. At least 1 and at most 32. |
 | `halign` | `start` | `start`, `center`, or `end` inside the cell. |
 | `valign` | none | `start`, `center`, or `end`. Unset means `center`, or `start` when `rowspan` is more than 1. |
 | `fill_cell` | `false` | Stretch the frame to the cell width. |
@@ -91,7 +93,7 @@ The YAML key is `from`. Errors name it `from`, too.
 
 | Field | Default | What it does |
 | --- | --- | --- |
-| `from` | required | Id the arrow leaves. |
+| `from` | required | Id the arrow leaves. It cannot be the same id as `to`. |
 | `to` | required | Id the arrow arrives at. |
 | `label` | none | Short label near the middle. |
 | `dashed` | `false` | Dashed shaft. |
@@ -112,7 +114,7 @@ The YAML key is `from`. Errors name it `from`, too.
 | `text` | none | Body text. Long text wraps into lines. |
 | `lines` | `[]` | Same line objects as blocks. |
 | `items` | `[]` | `{label, text}` rows. Legends use these. |
-| `footer` | none | A last line on a card. |
+| `footer` | none | A last line. A legend draws it. Other kinds keep the field and do not draw it. |
 | `footer_color` | none | Palette colour, `#hex`, or `warn`. |
 | `key` | `[]` | Colour chips. Each item is `{label, color, dashed}`. `color` defaults to `gray`, `dashed` to `false`. |
 | `color` | none | Palette colour. A loss with no colour is pink. Anything else with no colour is gray. |
@@ -120,8 +122,8 @@ The YAML key is `from`. Errors name it `from`, too.
 | `place` | `above` | `above`, `below`, `left`, or `right`. Used with `attach`. |
 | `shape` | `auto` | `auto`, `card`, `pill`, `text`, `circle`, or `output`. |
 | `dashed` | `false` | Dashed outline. |
-| `row`, `col` | none | Grid cell, same rules as groups. |
-| `colspan`, `rowspan` | `1` | How many cells. At least 1. |
+| `row`, `col` | none | Grid cell, same rules as groups, from 0 to 64. |
+| `colspan`, `rowspan` | `1` | How many cells. At least 1 and at most 32. |
 | `halign` | `start` | `start`, `center`, or `end`. |
 | `valign` | none | Same default as a group. |
 | `fill_cell` | `false` | Stretch to the cell. |

@@ -23,15 +23,15 @@ This repo is not published that way yet. From a checkout, `python -m sketchgram.
 
 | Argument | Default | What it does |
 | --- | --- | --- |
-| `spec` | required | A YAML string or an object. |
+| `spec` | required | A YAML string or an object. A path is not opened. |
 | `format` | `png` | `png` comes back as image content. `svg` comes back as text. |
-| `output_path` | none | Also write that file. The parent directory has to exist. |
+| `output_path` | none | Also write that file. The name has to end in `.png` or `.svg` to match `format`. `~` is expanded. The parent directory has to exist. |
 | `scale` | `2` | PNG scale, greater than 0 and at most 16. SVG ignores it. |
 | `seed` | none | Overrides `style.seed` for this draw. |
 
 A bad spec is a tool error, and the message names the field.
 
-`validate_spec` takes the same `spec` and does not draw. The result is `{"ok": true}` or `{"ok": false, "errors": ["groups.0.color: ..."]}`. One line per problem.
+`validate_spec` takes the same `spec`. It parses the spec and draws an SVG in memory, and it does not write a file. `{"ok": true}` means the picture can be drawn. `{"ok": false, "errors": ["groups.0.color: ..."]}` names the field, or the reason the draw failed. One line per problem.
 
 `list_styles` takes nothing. It returns the pastel palette (hex fills and strokes), the fonts, the text sizes, and the block, arrow, and note options.
 

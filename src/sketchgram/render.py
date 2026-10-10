@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 from pathlib import Path
 
 from sketchgram.draw import Draw, coord
@@ -26,17 +28,42 @@ def render_png(
 ) -> bytes:
     """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
     svg = render(spec)
-    activate_fontconfig()
+    conf = activate_fontconfig()
     import cairosvg
 
-    png = cairosvg.svg2png(
-        bytestring=svg.encode("utf-8"),
-        scale=scale,
-        background_color="white",
-    )
+    previous = os.environ.get("FONTCONFIG_FILE")
+    os.environ["FONTCONFIG_FILE"] = str(conf)
+    try:
+        png = cairosvg.svg2png(
+            bytestring=svg.encode("utf-8"),
+            scale=scale,
+            background_color="white",
+        )
+    finally:
+        if previous is None:
+            os.environ.pop("FONTCONFIG_FILE", None)
+        else:
+            os.environ["FONTCONFIG_FILE"] = previous
     if dest is not None:
         Path(dest).write_bytes(png)
     return png
+
+
+def write_bytes(path: Path, data: bytes) -> None:
+    """Replace `path` without using a fixed sibling name.
+
+    `out.svg.tmp` is truncated before the render finishes, and a write
+    through that name follows a symlink.
+    """
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 
 
 def _draw(scene: Scene, fonts) -> str:
@@ -88,7 +115,7 @@ def _shape(draw: Draw, box: Box) -> None:
     if box.kind == "circle":
         r = min(box.w, box.h) / 2
         draw.add(f'<circle cx="{coord(box.cx)}" cy="{coord(box.cy)}" r="{coord(r)}" fill="{box.fill}"/>')
-        draw._rough_circle(box.cx, box.cy, r, box.stroke, sw=box.sw)
+        draw._rough_circle(box.cx, box.cy, r, box.stroke, sw=box.sw, dash=box.dash)
     else:
         draw.rect(
             box.x, box.y, box.w, box.h, box.fill, box.stroke,
