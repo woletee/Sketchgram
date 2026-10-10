@@ -93,7 +93,7 @@ or, once the package is on an index:
 uvx --from 'sketchgram[mcp]' sketchgram-mcp
 ```
 
-The tools are `render_diagram` (YAML string or an object, png or svg), `validate_spec`, `list_styles`, and `get_spec_schema`. [`docs/mcp.md`](docs/mcp.md) lists the arguments.
+The tools are `render_diagram` (a YAML string or an object, png or svg), `validate_spec`, `list_styles`, and `get_spec_schema`. They do not open a path. [`docs/mcp.md`](docs/mcp.md) lists the arguments.
 
 ### Claude Desktop
 

@@ -29,12 +29,12 @@ Set `style.seed` to a fixed integer so a second render matches the first.
 
 ## Check, draw, look, repeat
 
-1. `validate_spec` with the YAML string. `{"ok": true}` means it parsed. `{"ok": false, "errors": [...]}` names the field (`groups.0.color`, `arrows.0.to`). Fix those lines and validate again.
+1. `validate_spec` with the YAML string. `{"ok": true}` means the spec parsed and can be drawn. `{"ok": false, "errors": [...]}` names the field (`groups.0.color`, `arrows.0.to`) or the reason the draw failed. Fix those lines and validate again. Pass the YAML text, not a file path.
 2. `render_diagram` with `format: png`. Look at the image. SVG is there if the user wants the source.
 3. If a caption collides with a neighbour, or an arrow cuts a box, change the spec. `flow: column` stacks a tower. `row` and `col` put groups on a grid. `route: curve` bows a skip out of the way. Then render again.
 4. Stop when the picture matches the code. Do not trace a replacement image.
 
-`output_path` writes the file as well as returning it. `scale` is the PNG scale (2 unless you set it). `seed` overrides `style.seed` for that one call.
+`output_path` writes the file as well as returning it. The name has to end in `.png` or `.svg` to match `format`. `scale` is the PNG scale (2 unless you set it). `seed` overrides `style.seed` for that one call.
 
 ## Worked example: a PyTorch encoder
 
