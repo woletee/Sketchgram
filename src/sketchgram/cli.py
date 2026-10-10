@@ -11,7 +11,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from sketchgram import __version__
-from sketchgram.render import render, render_png
+from sketchgram.render import render, render_png, write_bytes
 from sketchgram.spec import SpecError, json_schema, load_spec
 
 
@@ -73,16 +73,11 @@ def render_file(spec_path: Path, output: Path, *, seed: int | None, scale: float
     diagram = load_spec(spec_path)
     if seed is not None:
         diagram.style.seed = seed
-    tmp = output.with_name(output.name + ".tmp")
-    try:
-        if output.suffix.lower() == ".svg":
-            tmp.write_text(render(diagram), encoding="utf-8")
-        else:
-            render_png(diagram, tmp, scale=scale)
-        tmp.replace(output)
-    finally:
-        if tmp.exists():
-            tmp.unlink()
+    if output.suffix.lower() == ".svg":
+        data = render(diagram).encode("utf-8")
+    else:
+        data = render_png(diagram, scale=scale)
+    write_bytes(output, data)
 
 
 def watch(

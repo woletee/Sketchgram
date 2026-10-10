@@ -49,7 +49,7 @@ def _call(name: str, arguments: dict | None = None):
         async with Client(build_server()) as client:
             return await client.call_tool(name, arguments or {})
 
-    return asyncio.run(go())
+    return asyncio.run(asyncio.wait_for(go(), timeout=30))
 
 
 def _text(result) -> str:
@@ -72,7 +72,7 @@ def test_four_tools_are_listed():
             listed = await client.list_tools()
             return {tool.name: tool.description or "" for tool in listed.tools}
 
-    tools = asyncio.run(go())
+    tools = asyncio.run(asyncio.wait_for(go(), timeout=30))
     assert set(tools) == {"render_diagram", "validate_spec", "list_styles", "get_spec_schema"}
     assert "png" in tools["render_diagram"]
     assert "svg" in tools["render_diagram"]
@@ -176,6 +176,51 @@ def test_render_diagram_names_the_bad_field():
     assert "groups.0.color" in _text(result)
 
 
+def test_mcp_does_not_read_a_spec_path_or_write_the_wrong_suffix(tmp_path: Path):
+    secret = tmp_path / "secret.yaml"
+    secret.write_text("title: SECRET_TITLE\n", encoding="utf-8")
+    read = _call("render_diagram", {"spec": str(secret), "format": "svg"})
+    assert read.is_error is True
+    assert "SECRET_TITLE" not in _text(read)
+
+    script = tmp_path / "out.sh"
+    wrote = _call(
+        "render_diagram",
+        {"spec": TINY, "format": "svg", "output_path": str(script)},
+    )
+    assert wrote.is_error is True
+    assert not script.exists()
+
+
+def test_validate_spec_rejects_a_picture_it_cannot_draw():
+    missing = _json(_call("validate_spec", {"spec": "title: 你好\n"}))
+    assert missing["ok"] is False
+    assert any("你" in line for line in missing["errors"])
+
+    cycle = _json(
+        _call(
+            "validate_spec",
+            {
+                "spec": (
+                    "groups:\n  - {id: g, blocks: [{id: b, label: B}]}\n"
+                    "notes:\n  - {id: n1, attach: n2, label: A}\n"
+                    "  - {id: n2, attach: n1, label: B}\n"
+                )
+            },
+        )
+    )
+    assert cycle["ok"] is False
+
+    drawn = _call("render_diagram", {"spec": "title: 你好\n", "format": "svg"})
+    assert drawn.is_error is True
+    assert "你" in _text(drawn)
+
+
+def test_list_styles_names_arrow_stroke_width():
+    styles = _json(_call("list_styles"))
+    assert "sw" in styles["arrows"]["fields"]
+
+
 def test_stdio_script_lists_the_tools():
     async def go():
         params = StdioServerParameters(
@@ -188,6 +233,6 @@ def test_stdio_script_lists_the_tools():
             checked = await client.call_tool("validate_spec", {"spec": TINY})
             return names, checked
 
-    names, checked = asyncio.run(go())
+    names, checked = asyncio.run(asyncio.wait_for(go(), timeout=30))
     assert names == {"render_diagram", "validate_spec", "list_styles", "get_spec_schema"}
     assert json.loads(_text(checked)) == {"ok": True}

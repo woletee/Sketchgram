@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 from pathlib import Path
 
-from sketchgram.draw import Draw
+from sketchgram.draw import Draw, coord
 from sketchgram.fonts import activate_fontconfig, font_book
 from sketchgram.layout import Box, Label, Scene, layout_diagram
 from sketchgram.spec import Diagram, load_spec
@@ -26,17 +28,42 @@ def render_png(
 ) -> bytes:
     """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
     svg = render(spec)
-    activate_fontconfig()
+    conf = activate_fontconfig()
     import cairosvg
 
-    png = cairosvg.svg2png(
-        bytestring=svg.encode("utf-8"),
-        scale=scale,
-        background_color="white",
-    )
+    previous = os.environ.get("FONTCONFIG_FILE")
+    os.environ["FONTCONFIG_FILE"] = str(conf)
+    try:
+        png = cairosvg.svg2png(
+            bytestring=svg.encode("utf-8"),
+            scale=scale,
+            background_color="white",
+        )
+    finally:
+        if previous is None:
+            os.environ.pop("FONTCONFIG_FILE", None)
+        else:
+            os.environ["FONTCONFIG_FILE"] = previous
     if dest is not None:
         Path(dest).write_bytes(png)
     return png
+
+
+def write_bytes(path: Path, data: bytes) -> None:
+    """Replace `path` without using a fixed sibling name.
+
+    `out.svg.tmp` is truncated before the render finishes, and a write
+    through that name follows a symlink.
+    """
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 
 
 def _draw(scene: Scene, fonts) -> str:
@@ -83,12 +110,12 @@ def _shape(draw: Draw, box: Box) -> None:
     opened = False
     if box.rotate and box.pivot:
         px, py = box.pivot
-        draw.add(f'<g transform="rotate({box.rotate:.2f} {px:.1f} {py:.1f})">')
+        draw.add(f'<g transform="rotate({coord(box.rotate, 2)} {coord(px)} {coord(py)})">')
         opened = True
     if box.kind == "circle":
         r = min(box.w, box.h) / 2
-        draw.add(f'<circle cx="{box.cx:.1f}" cy="{box.cy:.1f}" r="{r:.1f}" fill="{box.fill}"/>')
-        draw._rough_circle(box.cx, box.cy, r, box.stroke, sw=box.sw)
+        draw.add(f'<circle cx="{coord(box.cx)}" cy="{coord(box.cy)}" r="{coord(r)}" fill="{box.fill}"/>')
+        draw._rough_circle(box.cx, box.cy, r, box.stroke, sw=box.sw, dash=box.dash)
     else:
         draw.rect(
             box.x, box.y, box.w, box.h, box.fill, box.stroke,
@@ -107,7 +134,7 @@ def _label(draw: Draw, label: Label, fonts, primary: str) -> None:
     opened = False
     if label.rotate and label.pivot:
         px, py = label.pivot
-        draw.add(f'<g transform="rotate({label.rotate:.2f} {px:.1f} {py:.1f})">')
+        draw.add(f'<g transform="rotate({coord(label.rotate, 2)} {coord(px)} {coord(py)})">')
         opened = True
     if label.halo and label.text:
         width = fonts.measure(label.text, primary, label.size)

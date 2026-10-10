@@ -1,10 +1,15 @@
 """SVG and PNG rendering, determinism, and the bundled OFL fonts."""
 
+import os
+import tempfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from sketchgram import render, render_png
+from sketchgram.spec import load_spec
 from sketchgram.draw import Draw
 from sketchgram.fonts import FONT_DIR, MALI_FAMILY, VIRGIL_FAMILY, font_book
+from sketchgram.layout import layout_diagram
 
 
 TINY = {
@@ -23,6 +28,19 @@ TINY = {
     ],
     "arrows": [{"from": "a", "to": "b", "label": "z"}],
 }
+
+
+def test_a_ulp_does_not_move_text_by_a_tenth():
+    # Python 3.12's float sum() and 3.11's differ by about one ulp. At a
+    # .1f boundary that becomes a 0.1px shift and a different PNG.
+    fonts = font_book()
+
+    def placed(x: float) -> str:
+        draw = Draw(1, fonts, VIRGIL_FAMILY)
+        draw.text(x, 10, "1024", size=20, anchor="start")
+        return draw.svg()
+
+    assert placed(380.45) == placed(380.45000000000005)
 
 
 def test_svg_is_well_formed_and_embeds_both_faces():
@@ -87,3 +105,44 @@ def test_bundled_font_licences_are_the_ofl_releases():
     assert book.faces[VIRGIL_FAMILY]["format"] == "woff2"
     assert book.font_for("→", VIRGIL_FAMILY) == MALI_FAMILY
     assert book.font_for("μ", VIRGIL_FAMILY) == VIRGIL_FAMILY
+
+
+def test_an_empty_circle_draws_a_plus_and_a_dashed_circle_is_dashed():
+    empty = render({"groups": [{"id": "g", "blocks": [{"id": "c", "kind": "circle"}]}]})
+    assert "> +<" in empty or ">+<" in empty
+    dashed = render(
+        {"groups": [{"id": "g", "blocks": [{"id": "c", "kind": "circle", "label": "+", "dashed": True}]}]}
+    )
+    assert 'stroke-dasharray="' in dashed
+
+
+def test_an_unnamed_note_does_not_steal_a_block_id():
+    spec = {
+        "groups": [{"id": "_note0", "label": "Group", "blocks": [{"id": "b", "label": "B"}]}],
+        "notes": [{"label": "NOTE"}],
+        "arrows": [{"from": "b", "to": "_note0", "label": "EDGE"}],
+    }
+    scene = layout_diagram(load_spec(spec), font_book())
+    ids = [box.id for box in scene.frames + scene.blocks + scene.notes]
+    assert ids.count("_note0") == 1
+    assert scene.notes[0].id != "_note0"
+
+
+def test_png_font_setup_does_not_follow_a_shared_temp_symlink(tmp_path: Path):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep", encoding="utf-8")
+    shared = Path(tempfile.gettempdir()) / "sketchgram-fc"
+    shared.mkdir(exist_ok=True)
+    conf = shared / "fonts.conf"
+    if conf.is_symlink() or conf.exists():
+        conf.unlink()
+    conf.symlink_to(victim)
+    import sketchgram.fonts as fonts
+
+    fonts._fc_ready = False
+    before = os.environ.get("FONTCONFIG_FILE")
+    png = render_png({"title": "font", "groups": [{"id": "g", "blocks": [{"id": "a", "label": "A"}]}]})
+    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    assert victim.read_text(encoding="utf-8") == "keep"
+    assert os.environ.get("FONTCONFIG_FILE") == before
+    conf.unlink()

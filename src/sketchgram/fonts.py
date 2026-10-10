@@ -8,6 +8,7 @@ so Cairo can draw PNGs; that file is not part of the package.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -117,34 +118,76 @@ def font_book() -> FontBook:
 
 
 _fc_ready = False
+_fc_conf: Path | None = None
 
 
-def activate_fontconfig() -> None:
-    """Point fontconfig at our faces so Cairo's PNG renderer matches the SVG."""
-    global _fc_ready
-    if _fc_ready:
-        return
-    dest = Path(tempfile.gettempdir()) / "sketchgram-fc"
-    dest.mkdir(parents=True, exist_ok=True)
+def activate_fontconfig() -> Path:
+    """Build a private fontconfig file so Cairo's PNG matches the SVG.
+
+    The directory lives under the user's cache and is named from the font
+    bytes. A shared /tmp folder would let another user plant a face, or a
+    symlink that `write_text` would follow.
+    """
+    global _fc_ready, _fc_conf
+    if _fc_ready and _fc_conf is not None:
+        return _fc_conf
+    dest = _font_cache_dir()
     cache = dest / "cache"
-    cache.mkdir(exist_ok=True)
-    virgil_ttf = dest / "Virgil.ttf"
-    if not virgil_ttf.exists() or virgil_ttf.stat().st_size == 0:
+    cache.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(cache, 0o700)
+
+    def save_virgil(tmp: Path) -> None:
         font = TTFont(VIRGIL_PATH)
         font.flavor = None
-        font.save(str(virgil_ttf))
-    mali_dst = dest / "Mali-Regular.ttf"
-    if not mali_dst.exists():
-        shutil.copyfile(MALI_PATH, mali_dst)
+        font.save(str(tmp))
+
+    _publish(dest / "Virgil.ttf", save_virgil)
+    _publish(dest / "Mali-Regular.ttf", lambda tmp: shutil.copyfile(MALI_PATH, tmp))
     conf = dest / "fonts.conf"
-    conf.write_text(
-        "<?xml version=\"1.0\"?>\n"
+    text = (
+        '<?xml version="1.0"?>\n'
         "<fontconfig>\n"
         f"  <dir>{dest}</dir>\n"
         f"  <cachedir>{cache}</cachedir>\n"
-        "</fontconfig>\n",
-        encoding="utf-8",
+        "</fontconfig>\n"
     )
-    os.environ["FONTCONFIG_FILE"] = str(conf)
-    subprocess.run(["fc-cache", "-f", str(dest)], check=False, capture_output=True)
+    _publish(conf, lambda tmp: tmp.write_text(text, encoding="utf-8"))
+    if shutil.which("fc-cache"):
+        subprocess.run(["fc-cache", "-f", str(dest)], check=False, capture_output=True)
+    _fc_conf = conf
     _fc_ready = True
+    return conf
+
+
+def _font_cache_dir() -> Path:
+    digest = hashlib.sha256()
+    digest.update(VIRGIL_PATH.read_bytes())
+    digest.update(MALI_PATH.read_bytes())
+    root = Path.home() / ".cache" / "sketchgram"
+    root.mkdir(parents=True, exist_ok=True)
+    os.chmod(root, 0o700)
+    dest = root / digest.hexdigest()[:16]
+    if dest.is_symlink():
+        raise OSError(f"font cache {dest} is a symlink")
+    dest.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(dest, 0o700)
+    if dest.stat().st_uid != os.getuid():
+        raise OSError(f"font cache {dest} is not owned by this user")
+    return dest
+
+
+def _publish(path: Path, write) -> None:
+    if path.is_symlink():
+        path.unlink()
+    if path.exists() and path.stat().st_size > 0:
+        return
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    os.close(fd)
+    tmp = Path(name)
+    try:
+        write(tmp)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()

@@ -29,7 +29,7 @@ plugin/
   mcp.json                         MCP config for that Cursor plugin
 ```
 
-The launcher tries `import sketchgram` first. If that fails, it puts the checkout's `src/` on the path. The parent of `plugin/` has to be the repo for the second path to work. Either way, install the extra first:
+The launcher tries `import sketchgram` first. It only falls back to the checkout when the missing module is `sketchgram`. Any other import error is raised as itself. If the fallback runs, it puts the checkout's `src/` on the path. The parent of `plugin/` has to be the repo for that path to work. Either way, install the extra first:
 
 ```bash
 pip install -e '.[mcp]'
@@ -45,13 +45,13 @@ From the repo root:
 claude --plugin-dir plugin
 ```
 
-I did not run `claude plugin validate` here. The Claude Code CLI is not installed in the environment I used to write this.
+`claude plugin validate plugin` passed with Claude Code 2.1.296, installed from npm for that check. I did not install the plugin from a marketplace, and I did not start a Claude Code session with it.
 
 The server entry is `python3` with `${CLAUDE_PLUGIN_ROOT}/bin/sketchgram-mcp`. That works when the plugin stays inside this checkout. A copy of `plugin/` on its own will only work if `sketchgram` is already importable in that `python3`.
 
 ## Cursor
 
-Two different layouts are documented, and the bundle has both. I have not installed it through the Cursor marketplace.
+Two different layouts are documented, and the bundle has both. I checked that `.cursor-plugin/plugin.json` names a `mcpServers` file that exists, that `SKILL.md` is at the plugin root, and that the `rules` path is a directory. I have not installed the plugin through the Cursor marketplace, and I have not reloaded it in the Cursor app.
 
 Project config, from [the MCP docs](https://cursor.com/docs/mcp) and [the rules docs](https://cursor.com/docs/rules): `.cursor/mcp.json` holds `mcpServers`, and a project rule is an `.mdc` file under `.cursor/rules` with `description` in the frontmatter. Those files are in `plugin/.cursor/`. Cursor looks for them at the project root, not under `plugin/`. Copy them up if you want this repo to use them:
 

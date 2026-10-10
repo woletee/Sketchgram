@@ -270,6 +270,7 @@
         "row": {
           "anyOf": [
             {
+              "maximum": 64,
               "minimum": 0,
               "type": "integer"
             },
@@ -283,6 +284,7 @@
         "col": {
           "anyOf": [
             {
+              "maximum": 64,
               "minimum": 0,
               "type": "integer"
             },
@@ -295,12 +297,14 @@
         },
         "colspan": {
           "default": 1,
+          "maximum": 32,
           "minimum": 1,
           "title": "Colspan",
           "type": "integer"
         },
         "rowspan": {
           "default": 1,
+          "maximum": 32,
           "minimum": 1,
           "title": "Rowspan",
           "type": "integer"
@@ -555,6 +559,7 @@
         "row": {
           "anyOf": [
             {
+              "maximum": 64,
               "minimum": 0,
               "type": "integer"
             },
@@ -568,6 +573,7 @@
         "col": {
           "anyOf": [
             {
+              "maximum": 64,
               "minimum": 0,
               "type": "integer"
             },
@@ -580,12 +586,14 @@
         },
         "colspan": {
           "default": 1,
+          "maximum": 32,
           "minimum": 1,
           "title": "Colspan",
           "type": "integer"
         },
         "rowspan": {
           "default": 1,
+          "maximum": 32,
           "minimum": 1,
           "title": "Rowspan",
           "type": "integer"

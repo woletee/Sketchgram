@@ -16,7 +16,7 @@ from typing import Any, Literal, get_args, get_origin
 
 from sketchgram import __version__
 from sketchgram.palettes import PALETTES
-from sketchgram.render import render, render_png
+from sketchgram.render import render, render_png, write_bytes
 from sketchgram.spec import Arrow, Block, Group, Note, SpecError, Style, json_schema, load_spec
 
 # Comments are the annotation. The shape is the one the library was built around.
@@ -115,30 +115,35 @@ def build_server():
         diagram = _load(spec, ToolError)
         if seed is not None:
             diagram.style.seed = seed
-        if format == "svg":
-            svg = render(diagram)
-            if output_path:
-                _write_output(Path(output_path), svg.encode("utf-8"), ToolError)
-            return svg
-        if not (0 < scale <= 16):
-            raise ToolError("scale must be greater than 0 and at most 16")
         try:
+            if format == "svg":
+                svg = render(diagram)
+                if output_path:
+                    _write_output(_output_path(output_path, ".svg", ToolError), svg.encode("utf-8"), ToolError)
+                return svg
+            if not (0 < scale <= 16):
+                raise ToolError("scale must be greater than 0 and at most 16")
             png = render_png(diagram, scale=scale)
+        except ToolError:
+            raise
         except (OSError, ValueError) as exc:
             raise ToolError(str(exc)) from exc
         if output_path:
-            _write_output(Path(output_path), png, ToolError)
+            _write_output(_output_path(output_path, ".png", ToolError), png, ToolError)
         return Image(data=png, format="png")
 
     @server.tool(structured_output=False)
     def validate_spec(spec: str | dict[str, Any]) -> dict[str, Any]:
         """Check a spec. Returns {"ok": true} or {"ok": false, "errors": [...]} with the field named."""
         try:
-            load_spec(spec)
+            diagram = load_spec(spec, allow_paths=False)
+            render(diagram)
         except SpecError as exc:
             from sketchgram.cli import explain
 
             return {"ok": False, "errors": [line for line in explain(exc).splitlines() if line.strip()]}
+        except ValueError as exc:
+            return {"ok": False, "errors": [str(exc)]}
         return {"ok": True}
 
     @server.tool(structured_output=False)
@@ -154,7 +159,7 @@ def build_server():
             },
             "arrows": {
                 "routes": _ARROW_ROUTES,
-                "fields": ["from", "to", "label", "dashed", "color", "route", "head"],
+                "fields": _arrow_fields(),
             },
             "notes": {
                 "kinds": _NOTE_KINDS,
@@ -177,25 +182,31 @@ def build_server():
 
 def _load(spec: str | dict[str, Any], error: type[Exception]):
     try:
-        return load_spec(spec)
+        return load_spec(spec, allow_paths=False)
     except SpecError as exc:
         from sketchgram.cli import explain
 
         raise error(explain(exc)) from exc
 
 
-def _write_output(path: Path, data: bytes, error: type[Exception]) -> None:
+def _output_path(raw: str, suffix: str, error: type[Exception]) -> Path:
+    path = Path(raw).expanduser()
+    if path.suffix.lower() != suffix:
+        raise error(f"output must end in {suffix} (got {path.name})")
     if not path.parent.is_dir():
         raise error(f"output directory does not exist: {path.parent}")
-    tmp = path.with_name(path.name + ".tmp")
+    return path
+
+
+def _write_output(path: Path, data: bytes, error: type[Exception]) -> None:
     try:
-        tmp.write_bytes(data)
-        tmp.replace(path)
+        write_bytes(path, data)
     except OSError as exc:
         raise error(str(exc)) from exc
-    finally:
-        if tmp.exists():
-            tmp.unlink()
+
+
+def _arrow_fields() -> list[str]:
+    return [field.alias or name for name, field in Arrow.model_fields.items()]
 
 
 def _assert_options_match() -> None:
