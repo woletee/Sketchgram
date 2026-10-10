@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sketchgram.draw import Draw
+from sketchgram.draw import Draw, coord
 from sketchgram.fonts import activate_fontconfig, font_book
 from sketchgram.layout import Box, Label, Scene, layout_diagram
 from sketchgram.spec import Diagram, load_spec
@@ -83,11 +83,11 @@ def _shape(draw: Draw, box: Box) -> None:
     opened = False
     if box.rotate and box.pivot:
         px, py = box.pivot
-        draw.add(f'<g transform="rotate({box.rotate:.2f} {px:.1f} {py:.1f})">')
+        draw.add(f'<g transform="rotate({coord(box.rotate, 2)} {coord(px)} {coord(py)})">')
         opened = True
     if box.kind == "circle":
         r = min(box.w, box.h) / 2
-        draw.add(f'<circle cx="{box.cx:.1f}" cy="{box.cy:.1f}" r="{r:.1f}" fill="{box.fill}"/>')
+        draw.add(f'<circle cx="{coord(box.cx)}" cy="{coord(box.cy)}" r="{coord(r)}" fill="{box.fill}"/>')
         draw._rough_circle(box.cx, box.cy, r, box.stroke, sw=box.sw)
     else:
         draw.rect(
@@ -107,7 +107,7 @@ def _label(draw: Draw, label: Label, fonts, primary: str) -> None:
     opened = False
     if label.rotate and label.pivot:
         px, py = label.pivot
-        draw.add(f'<g transform="rotate({label.rotate:.2f} {px:.1f} {py:.1f})">')
+        draw.add(f'<g transform="rotate({coord(label.rotate, 2)} {coord(px)} {coord(py)})">')
         opened = True
     if label.halo and label.text:
         width = fonts.measure(label.text, primary, label.size)

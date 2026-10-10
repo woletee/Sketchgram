@@ -14,6 +14,19 @@ from xml.sax.saxutils import escape
 from sketchgram.fonts import FontBook
 
 
+def coord(value: float, places: int = 1) -> str:
+    """A decimal that stays put when the value wobbles by one ulp.
+
+    Python 3.12 sums floats more carefully than 3.11, so the same layout can
+    land just below or just above a rounding boundary. Nudge by much more than
+    an ulp and much less than one decimal, then round half away from zero.
+    """
+    scale = 10 ** places
+    sign = 1.0 if value >= 0 else -1.0
+    snapped = math.floor(abs(value) * scale + 0.5 + 1e-4)
+    return f"{sign * snapped / scale:.{places}f}"
+
+
 class Draw:
     def __init__(self, seed: int, fonts: FontBook, primary: str) -> None:
         self.rng = random.Random(seed)
@@ -34,8 +47,8 @@ class Draw:
         if closed:
             pts = pts + pts[:3]
         if len(pts) < 2:
-            return f"M{pts[0][0]:.1f},{pts[0][1]:.1f}" if pts else ""
-        d = f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"
+            return f"M{coord(pts[0][0])},{coord(pts[0][1])}" if pts else ""
+        d = f"M{coord(pts[0][0])},{coord(pts[0][1])}"
         n = len(pts)
         for i in range(n - 1):
             p0 = pts[i - 1] if i > 0 else pts[0]
@@ -43,7 +56,10 @@ class Draw:
             p3 = pts[i + 2] if i + 2 < n else p2
             c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
             c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-            d += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
+            d += (
+                f" C{coord(c1[0])},{coord(c1[1])} {coord(c2[0])},{coord(c2[1])} "
+                f"{coord(p2[0])},{coord(p2[1])}"
+            )
         return d
 
     def _jit(self, pts: list[tuple[float, float]], amp: float) -> list[tuple[float, float]]:
@@ -79,9 +95,11 @@ class Draw:
     def _rrect_clean(self, x: float, y: float, w: float, h: float, r: float) -> str:
         r = max(2.0, min(r, w / 2 - 1, h / 2 - 1))
         return (
-            f"M{x + r},{y} H{x + w - r} A{r},{r} 0 0 1 {x + w},{y + r} V{y + h - r} "
-            f"A{r},{r} 0 0 1 {x + w - r},{y + h} H{x + r} A{r},{r} 0 0 1 {x},{y + h - r} "
-            f"V{y + r} A{r},{r} 0 0 1 {x + r},{y} Z"
+            f"M{coord(x + r)},{coord(y)} H{coord(x + w - r)} "
+            f"A{coord(r)},{coord(r)} 0 0 1 {coord(x + w)},{coord(y + r)} V{coord(y + h - r)} "
+            f"A{coord(r)},{coord(r)} 0 0 1 {coord(x + w - r)},{coord(y + h)} "
+            f"H{coord(x + r)} A{coord(r)},{coord(r)} 0 0 1 {coord(x)},{coord(y + h - r)} "
+            f"V{coord(y + r)} A{coord(r)},{coord(r)} 0 0 1 {coord(x + r)},{coord(y)} Z"
         )
 
     def _stroke(
@@ -90,9 +108,9 @@ class Draw:
         if not d:
             return
         da = f' stroke-dasharray="{dash}"' if dash else ""
-        op = f' stroke-opacity="{opacity}"' if opacity < 1 else ""
+        op = f' stroke-opacity="{coord(opacity, 2)}"' if opacity < 1 else ""
         self.add(
-            f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{sw}" '
+            f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{coord(sw, 2)}" '
             f'stroke-linecap="round" stroke-linejoin="round"{da}{op}/>'
         )
 
@@ -120,7 +138,7 @@ class Draw:
             mx = (x1 + x2) / 2 + self.rng.uniform(-1.5, 1.5)
             my = (y1 + y2) / 2 + self.rng.uniform(-1.5, 1.5)
             self.add(
-                f'<path d="M{x1:.1f},{y1 + 2:.1f} Q{mx:.1f},{my:.1f} {x2:.1f},{y2 - 2:.1f}" '
+                f'<path d="M{coord(x1)},{coord(y1 + 2)} Q{coord(mx)},{coord(my)} {coord(x2)},{coord(y2 - 2)}" '
                 f'fill="none" stroke="{color}" stroke-width="1.35" stroke-linecap="round" '
                 f'stroke-opacity="0.75"/>'
             )
@@ -145,7 +163,9 @@ class Draw:
         if w <= 4 or h <= 4:
             return
         if sw == 0:  # plain page background
-            self.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}"/>')
+            self.add(
+                f'<rect x="{coord(x)}" y="{coord(y)}" width="{coord(w)}" height="{coord(h)}" fill="{fill}"/>'
+            )
             return
         clean = self._rrect_clean(x, y, w, h, rx + 2)
         if hatch:
@@ -201,13 +221,13 @@ class Draw:
         for (fam, chunk), w in zip(runs, widths):
             # hand fonts have one weight: "bold" traces the same glyphs with a marker stroke
             bold = (
-                f' stroke="{fill}" stroke-width="{size * 0.05:.2f}" stroke-linejoin="round"'
+                f' stroke="{fill}" stroke-width="{coord(size * 0.05, 2)}" stroke-linejoin="round"'
                 if weight == "bold"
                 else ""
             )
             self.add(
-                f'<text x="{x0:.1f}" y="{y:.1f}" font-family="{chr(39) + fam + chr(39)}" '
-                f'font-size="{size:.1f}" fill="{fill}"{bold} xml:space="preserve">'
+                f'<text x="{coord(x0)}" y="{coord(y)}" font-family="{chr(39) + fam + chr(39)}" '
+                f'font-size="{coord(size)}" fill="{fill}"{bold} xml:space="preserve">'
                 f"{escape(chunk)}</text>"
             )
             x0 += w
@@ -324,7 +344,11 @@ class Draw:
                 ex, ey = bx + length * math.cos(a), by + length * math.sin(a)
                 mx = (bx + ex) / 2 + self.rng.uniform(-0.8, 0.8)
                 my = (by + ey) / 2 + self.rng.uniform(-0.8, 0.8)
-                self._stroke(f"M{bx:.1f},{by:.1f} Q{mx:.1f},{my:.1f} {ex:.1f},{ey:.1f}", color, sw + 0.3)
+                self._stroke(
+                    f"M{coord(bx)},{coord(by)} Q{coord(mx)},{coord(my)} {coord(ex)},{coord(ey)}",
+                    color,
+                    sw + 0.3,
+                )
 
     def _rough_circle(self, cx: float, cy: float, r: float, stroke: str, sw: float = 1.8) -> None:
         for k, opac in ((0, 1.0), (1, 0.55)):
@@ -350,7 +374,7 @@ class Draw:
         color: str | None = None,
         weight: str = "bold",
     ) -> None:
-        self.add(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}"/>')
+        self.add(f'<circle cx="{coord(cx)}" cy="{coord(cy)}" r="{coord(r)}" fill="{fill}"/>')
         self._rough_circle(cx, cy, r, stroke)
         self.text(cx, cy + size * 0.36, s, size=size, weight=weight, fill=color or stroke)
 
@@ -361,7 +385,7 @@ class Draw:
             rr = r if i % 2 == 0 else r * 0.45
             pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
         pts = self._jit(pts, 0.8)
-        d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts + pts[:2])
+        d = "M" + " L".join(f"{coord(x)},{coord(y)}" for x, y in pts + pts[:2])
         self.add(
             f'<path d="{d}" fill="#ffe7a3" stroke="{color}" stroke-width="1.8" stroke-linejoin="round"/>'
         )

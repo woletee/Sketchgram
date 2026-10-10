@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
+from sketchgram.draw import coord
 from sketchgram.fonts import FontBook
 from sketchgram.palettes import INK, MUTED, PALETTES, WARN, palette
 from sketchgram.spec import Arrow, Block, Diagram, Group, Note, TextLine
@@ -1206,9 +1207,9 @@ def _polyline(pts: list[tuple[float, float]]) -> tuple[str, tuple[float, float],
     for pt in pts[1:]:
         if abs(pt[0] - cleaned[-1][0]) > 0.4 or abs(pt[1] - cleaned[-1][1]) > 0.4:
             cleaned.append(pt)
-    d = f"M{cleaned[0][0]:.1f},{cleaned[0][1]:.1f}"
+    d = f"M{coord(cleaned[0][0])},{coord(cleaned[0][1])}"
     for pt in cleaned[1:]:
-        d += f" L{pt[0]:.1f},{pt[1]:.1f}"
+        d += f" L{coord(pt[0])},{coord(pt[1])}"
     best = -1.0
     mid = cleaned[0]
     horiz = True
@@ -1229,8 +1230,8 @@ def _curve(p0: tuple[float, float], p1: tuple[float, float]) -> tuple[str, tuple
 
 def _curve_with(p0, c1, c2, p1) -> tuple[str, tuple[float, float], bool]:
     d = (
-        f"M{p0[0]:.1f},{p0[1]:.1f} C{c1[0]:.1f},{c1[1]:.1f} "
-        f"{c2[0]:.1f},{c2[1]:.1f} {p1[0]:.1f},{p1[1]:.1f}"
+        f"M{coord(p0[0])},{coord(p0[1])} C{coord(c1[0])},{coord(c1[1])} "
+        f"{coord(c2[0])},{coord(c2[1])} {coord(p1[0])},{coord(p1[1])}"
     )
     mid = _cubic(p0, c1, c2, p1, 0.5)
     return d, mid, abs(p1[0] - p0[0]) >= abs(p1[1] - p0[1])
@@ -1405,7 +1406,7 @@ def _translate_path(d: str, dx: float, dy: float) -> str:
         while j < n and (d[j].isdigit() or d[j] == "."):
             j += 1
         value = float(d[i:j]) + (dx if pair % 2 == 0 else dy)
-        out.append(f"{value:.1f}")
+        out.append(coord(value))
         pair += 1
         i = j
     return "".join(out)
