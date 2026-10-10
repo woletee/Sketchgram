@@ -1,0 +1,831 @@
+{
+  "$defs": {
+    "Arrow": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "title": "To",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "dashed": {
+          "default": false,
+          "title": "Dashed",
+          "type": "boolean"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "route": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "straight",
+            "orthogonal",
+            "curve"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "head": {
+          "default": true,
+          "title": "Head",
+          "type": "boolean"
+        },
+        "sw": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 8,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sw"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "title": "Arrow",
+      "type": "object"
+    },
+    "Block": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        },
+        "sub": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub"
+        },
+        "lines": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/TextLine"
+              }
+            ]
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "shrink": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "maximum": 4,
+          "title": "Shrink",
+          "type": "number"
+        },
+        "kind": {
+          "default": "bar",
+          "enum": [
+            "bar",
+            "card",
+            "panel",
+            "input",
+            "latent",
+            "output",
+            "circle"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "hatch": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hatch"
+        },
+        "dashed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dashed"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 8,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Block",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        },
+        "sub": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub"
+        },
+        "color": {
+          "default": "gray",
+          "enum": [
+            "teal",
+            "orange",
+            "purple",
+            "pink",
+            "gray"
+          ],
+          "title": "Color",
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/Block"
+          },
+          "title": "Blocks",
+          "type": "array"
+        },
+        "dashed": {
+          "default": false,
+          "title": "Dashed",
+          "type": "boolean"
+        },
+        "frame": {
+          "default": true,
+          "title": "Frame",
+          "type": "boolean"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Caption"
+        },
+        "sub_style": {
+          "default": "muted",
+          "enum": [
+            "muted",
+            "title"
+          ],
+          "title": "Sub Style",
+          "type": "string"
+        },
+        "flow": {
+          "default": "row",
+          "enum": [
+            "row",
+            "column"
+          ],
+          "title": "Flow",
+          "type": "string"
+        },
+        "row": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row"
+        },
+        "col": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Col"
+        },
+        "colspan": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Colspan",
+          "type": "integer"
+        },
+        "rowspan": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Rowspan",
+          "type": "integer"
+        },
+        "halign": {
+          "default": "start",
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ],
+          "title": "Halign",
+          "type": "string"
+        },
+        "valign": {
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valign"
+        },
+        "fill_cell": {
+          "default": false,
+          "title": "Fill Cell",
+          "type": "boolean"
+        },
+        "gap": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 200,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gap"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "KeyItem": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "color": {
+          "default": "gray",
+          "enum": [
+            "teal",
+            "orange",
+            "purple",
+            "pink",
+            "gray"
+          ],
+          "title": "Color",
+          "type": "string"
+        },
+        "dashed": {
+          "default": false,
+          "title": "Dashed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "KeyItem",
+      "type": "object"
+    },
+    "Note": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "kind": {
+          "default": "note",
+          "enum": [
+            "loss",
+            "note",
+            "legend",
+            "callout"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "lines": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/TextLine"
+              }
+            ]
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/NoteItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "footer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Footer"
+        },
+        "footer_color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Footer Color"
+        },
+        "key": {
+          "items": {
+            "$ref": "#/$defs/KeyItem"
+          },
+          "title": "Key",
+          "type": "array"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "enum": [
+                "teal",
+                "orange",
+                "purple",
+                "pink",
+                "gray"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "attach": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attach"
+        },
+        "place": {
+          "default": "above",
+          "enum": [
+            "above",
+            "below",
+            "left",
+            "right"
+          ],
+          "title": "Place",
+          "type": "string"
+        },
+        "shape": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "card",
+            "pill",
+            "text",
+            "circle",
+            "output"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "dashed": {
+          "default": false,
+          "title": "Dashed",
+          "type": "boolean"
+        },
+        "row": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row"
+        },
+        "col": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Col"
+        },
+        "colspan": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Colspan",
+          "type": "integer"
+        },
+        "rowspan": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Rowspan",
+          "type": "integer"
+        },
+        "halign": {
+          "default": "start",
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ],
+          "title": "Halign",
+          "type": "string"
+        },
+        "valign": {
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valign"
+        },
+        "fill_cell": {
+          "default": false,
+          "title": "Fill Cell",
+          "type": "boolean"
+        },
+        "tone": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "warn"
+          ],
+          "title": "Tone",
+          "type": "string"
+        }
+      },
+      "title": "Note",
+      "type": "object"
+    },
+    "NoteItem": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "NoteItem",
+      "type": "object"
+    },
+    "Style": {
+      "additionalProperties": false,
+      "properties": {
+        "palette": {
+          "const": "pastel",
+          "default": "pastel",
+          "title": "Palette",
+          "type": "string"
+        },
+        "font": {
+          "default": "virgil",
+          "enum": [
+            "virgil",
+            "mali"
+          ],
+          "title": "Font",
+          "type": "string"
+        },
+        "text_size": {
+          "default": "medium",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "title": "Text Size",
+          "type": "string"
+        },
+        "seed": {
+          "default": 1,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "background": {
+          "default": "#ffffff",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "title": "Background",
+          "type": "string"
+        }
+      },
+      "title": "Style",
+      "type": "object"
+    },
+    "TextLine": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "weight": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "bold"
+          ],
+          "title": "Weight",
+          "type": "string"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "enum": [
+                "small",
+                "text",
+                "name"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size"
+        },
+        "fill": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fill"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TextLine",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Title"
+    },
+    "subtitle": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Subtitle"
+    },
+    "badge": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Badge"
+    },
+    "star": {
+      "default": false,
+      "title": "Star",
+      "type": "boolean"
+    },
+    "style": {
+      "$ref": "#/$defs/Style"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/Group"
+      },
+      "title": "Groups",
+      "type": "array"
+    },
+    "arrows": {
+      "items": {
+        "$ref": "#/$defs/Arrow"
+      },
+      "title": "Arrows",
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "$ref": "#/$defs/Note"
+      },
+      "title": "Notes",
+      "type": "array"
+    }
+  },
+  "title": "Diagram",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
