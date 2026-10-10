@@ -20,10 +20,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+mcp = ["mcp>=2.3,<3"]
+dev = ["pytest>=7", "mcp>=2.3,<3"]
 
 [project.scripts]
 sketchgram = "sketchgram.cli:main"
+sketchgram-mcp = "sketchgram.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

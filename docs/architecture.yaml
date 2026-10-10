@@ -1,0 +1,44 @@
+# sketchgram's own pipeline. The PNG next to this file is what the README shows.
+title: sketchgram
+star: true
+style:
+  palette: pastel
+  font: virgil
+  text_size: medium
+  seed: 11
+groups:
+  - id: doors
+    label: on top
+    sub: CLI, the MCP server, and the plugin
+    color: gray
+    row: 0
+    col: 0
+    halign: center
+    blocks:
+      - {id: cli, kind: card, label: CLI, lines: ["a spec file"]}
+      - {id: mcp, kind: card, label: MCP, lines: ["four tools"]}
+      - {id: plug, kind: card, label: plugin, lines: ["a skill"]}
+  - id: pipe
+    label: the library
+    color: teal
+    row: 1
+    col: 0
+    flow: column
+    halign: center
+    blocks:
+      - {id: spec, kind: card, label: spec, lines: ["YAML or JSON"]}
+      - {id: lay, kind: card, label: layout, lines: ["groups, then arrows"]}
+      - {id: prim, kind: card, label: primitives, lines: ["Virgil and Mali"]}
+      - {id: out, kind: output, label: "SVG / PNG"}
+arrows:
+  - {from: doors, to: spec}
+  - {from: spec, to: lay}
+  - {from: lay, to: prim}
+  - {from: prim, to: out}
+notes:
+  - kind: loss
+    label: no model in the loop
+    text: a spec and a seed decide the picture
+    row: 2
+    col: 0
+    halign: center

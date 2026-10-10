@@ -1,0 +1,45 @@
+# Worked example. The prose was "three conv stages that shrink, then a linear head."
+title: classifier
+style:
+  palette: pastel
+  font: virgil
+  text_size: small
+  seed: 2
+groups:
+  - id: data
+    frame: false
+    row: 0
+    col: 0
+    valign: center
+    blocks:
+      - {id: img, kind: input, label: image}
+  - id: conv
+    label: conv stages
+    color: teal
+    row: 0
+    col: 1
+    blocks:
+      - {id: c1, label: conv, sub: H, shrink: 1, width: 1.5}
+      - {id: c2, label: conv, sub: "H/2", shrink: 0.72, width: 1.2}
+      - {id: c3, label: conv, sub: "H/4", shrink: 0.48, width: 0.9}
+  - id: head
+    label: head
+    color: purple
+    row: 0
+    col: 2
+    valign: center
+    blocks:
+      - {id: lin, kind: card, label: linear, lines: ["logits"]}
+arrows:
+  - {from: img, to: c1}
+  - {from: c1, to: c2}
+  - {from: c2, to: c3}
+  - {from: c3, to: lin}
+notes:
+  - kind: loss
+    label: cross-entropy
+    text: against the label
+    row: 1
+    col: 0
+    colspan: 3
+    halign: center
