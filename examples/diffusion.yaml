@@ -1,0 +1,53 @@
+# One denoising step. The text encoder conditions the U-Net; the sampler walks t down to 0.
+title: Diffusion pipeline
+star: true
+style:
+  palette: pastel
+  font: virgil
+  text_size: medium
+  seed: 15
+groups:
+  - id: cond
+    label: condition
+    color: orange
+    row: 0
+    col: 1
+    halign: center
+    blocks:
+      - {id: prompt, kind: input, label: prompt, sub: "a sentence"}
+      - {id: textenc, kind: card, label: text encoder, lines: ["tokens to a vector"]}
+  - id: loop
+    label: denoise
+    sub: repeat until t = 0
+    color: teal
+    row: 1
+    col: 0
+    colspan: 3
+    blocks:
+      - {id: xt, kind: latent, label: x_t, lines: ["noisy latent", "at step t"]}
+      - {id: unet, kind: card, label: U-Net, lines: ["predicts the noise"]}
+      - {id: sched, kind: card, label: sampler, lines: ["one step cleaner"]}
+      - {id: xprev, kind: latent, label: x_t-1, lines: ["toward the image"]}
+  - id: done
+    label: result
+    color: purple
+    row: 1
+    col: 3
+    valign: center
+    blocks:
+      - {id: x0, kind: output, label: x_0, sub: "the image"}
+arrows:
+  - {from: prompt, to: textenc}
+  - {from: cond, to: loop, label: cond}
+  - {from: xt, to: unet}
+  - {from: unet, to: sched, label: εθ}
+  - {from: sched, to: xprev}
+  - {from: xprev, to: x0}
+notes:
+  - kind: loss
+    label: noise loss
+    text: "mean squared error between the real noise and the U-Net's guess"
+    row: 2
+    col: 0
+    colspan: 4
+    halign: center

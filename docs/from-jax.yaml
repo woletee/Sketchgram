@@ -1,0 +1,37 @@
+# Worked example. A Flax residual block. The curve is the skip around the two Denses.
+title: residual block
+style:
+  palette: pastel
+  font: virgil
+  text_size: small
+  seed: 5
+groups:
+  - id: src
+    frame: false
+    row: 0
+    col: 0
+    valign: center
+    blocks:
+      - {id: xin, kind: input, label: x, sub: width}
+  - id: body
+    label: residual
+    color: orange
+    row: 0
+    col: 1
+    blocks:
+      - {id: d1, kind: card, label: Dense, lines: ["relu"]}
+      - {id: d2, kind: card, label: Dense, lines: ["linear"]}
+      - {id: add, kind: circle, label: "+"}
+  - id: dst
+    frame: false
+    row: 0
+    col: 2
+    valign: center
+    blocks:
+      - {id: yout, kind: output, label: y, sub: width}
+arrows:
+  - {from: xin, to: d1}
+  - {from: d1, to: d2}
+  - {from: d2, to: add}
+  - {from: xin, to: add, label: skip, route: curve}
+  - {from: add, to: yout}

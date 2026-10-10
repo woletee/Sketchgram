@@ -182,8 +182,12 @@ def layout_diagram(diagram: Diagram, fonts: FontBook) -> Scene:
     blocks = [child for it in items for child in it.children]
     notes = [it.box for it in items if it.box.kind != "group"] + floating
     arrows = _route(diagram.arrows, nodes, frames + blocks + notes, m, fonts, primary)
+    _fit_arrows(items, floating, arrows, m, header, fonts, primary)
+    frames = [it.box for it in items if it.box.kind == "group"]
+    blocks = [child for it in items for child in it.children]
+    notes = [it.box for it in items if it.box.kind != "group"] + floating
     star, title_labels, badge, width, height = _chrome(
-        diagram, m, fonts, primary, frames + blocks + notes, header
+        diagram, m, fonts, primary, frames + blocks + notes, header, arrows
     )
     return Scene(
         width=width,
@@ -362,6 +366,13 @@ def _measure_group(group: Group, m: SimpleNamespace, fonts: FontBook, primary: s
         for child, sy in slots:
             child.x = (content_w - child.w) / 2
             child.y = sy + child.above
+        if children and _relax_captions(children, "y", fonts, primary, m):
+            top = min(c.y - c.above for c in children)
+            if abs(top) > 0.01:
+                for child in children:
+                    child.y -= top
+            content_h = max(c.y + c.h + c.below for c in children)
+            content_w = max(content_w, max(c.w for c in children))
     else:
         if children:
             top_ext = max(c.above + c.h / 2 for c in children)
@@ -375,6 +386,12 @@ def _measure_group(group: Group, m: SimpleNamespace, fonts: FontBook, primary: s
             child.x = x
             x += child.w + gap
         content_w = max(0.0, x - gap) if children else 40.0
+        if _relax_captions(children, "x", fonts, primary, m):
+            left = min(c.x for c in children)
+            if abs(left) > 0.01:
+                for child in children:
+                    child.x -= left
+            content_w = max(c.x + c.w for c in children)
 
     captions = _split_body(group.caption)
     title_h = 0.0
@@ -581,6 +598,70 @@ def _key_size(note: Note, m: SimpleNamespace, fonts: FontBook, primary: str, max
             cur += entry
     widest = max(widest, cur)
     return widest, rows * 32
+
+
+def _rect_hits(a: tuple[float, float, float, float], b: tuple[float, float, float, float], pad: float) -> bool:
+    return not (a[2] + pad <= b[0] or b[2] + pad <= a[0] or a[3] + pad <= b[1] or b[3] + pad <= a[1])
+
+
+def _occupancy(box: Box, fonts: FontBook, primary: str, m: SimpleNamespace) -> list[tuple[float, float, float, float]]:
+    """Body plus the captions that sit outside it. Used to keep neighbours from overlapping."""
+    rects = [(box.x, box.y, box.right, box.bottom)]
+    block = box.source
+    if not isinstance(block, Block):
+        return rects
+    if box.kind in ("bar", "card") and block.label:
+        width = fonts.measure(block.label, primary, m.name)
+        top = box.y - 12 - m.name * 0.82
+        rects.append((box.cx - width / 2, top, box.cx + width / 2, top + m.name * 1.05))
+    if box.kind in ("bar", "card", "latent") and block.sub:
+        baseline = box.bottom + m.small * 0.95
+        step = m.small + 8
+        for index, line in enumerate(_split_body(block.sub)):
+            width = fonts.measure(line, primary, m.small)
+            base = baseline + index * step
+            top = base - m.small * 0.82
+            rects.append((box.cx - width / 2, top, box.cx + width / 2, top + m.small * 1.05))
+    return rects
+
+
+def _relax_captions(
+    children: list[Box], axis: str, fonts: FontBook, primary: str, m: SimpleNamespace
+) -> bool:
+    """Push later siblings along `axis` until outside captions no longer collide.
+
+    Diagrams whose captions already clear each other are left untouched.
+    """
+    if len(children) < 2:
+        return False
+    moved = False
+    for _ in range(len(children) * 4):
+        rects = [_occupancy(child, fonts, primary, m) for child in children]
+        shift = 0.0
+        index = -1
+        for i in range(len(children) - 1):
+            need = 0.0
+            for left in rects[i]:
+                for right in rects[i + 1]:
+                    if not _rect_hits(left, right, 2):
+                        continue
+                    if axis == "x":
+                        need = max(need, left[2] + 8 - right[0])
+                    else:
+                        need = max(need, left[3] + 8 - right[1])
+            if need > 0.4:
+                shift = need
+                index = i
+                break
+        if index < 0:
+            break
+        for child in children[index + 1 :]:
+            if axis == "x":
+                child.x += shift
+            else:
+                child.y += shift
+        moved = True
+    return moved
 
 
 # ---------------------------------------------------------------- placement
@@ -1016,7 +1097,6 @@ def _route(
     fonts: FontBook,
     primary: str,
 ) -> list[Routed]:
-    del fonts, primary
     plans = []
     for arrow in arrows:
         src = nodes.get(arrow.src)
@@ -1052,7 +1132,7 @@ def _route(
         ignore = {id(src), id(dst)}
         obstacles = [b for b in obstacles_boxes if id(b) not in ignore and b.kind != "group" and b.kind != "text"]
         if route == "curve":
-            d, mid, horiz = _curve(p0, p1)
+            d, mid, horiz = _curve_around(p0, p1, obstacles)
         elif route == "straight":
             d, mid, horiz = _polyline([p0, p1])
             if not _path_clear([p0, p1], obstacles):
@@ -1077,6 +1157,7 @@ def _route(
                 label = Label(mid[0], mid[1] - 16, arrow.label, m.small, "middle", "bold", color, halo=True)
             else:
                 label = Label(mid[0] - 12, mid[1] + m.small * 0.3, arrow.label, m.small, "end", "bold", color, halo=True)
+            _clear_label(label, obstacles, fonts, primary)
         routed.append(Routed(
             d=d,
             color=color,
@@ -1143,12 +1224,46 @@ def _polyline(pts: list[tuple[float, float]]) -> tuple[str, tuple[float, float],
 def _curve(p0: tuple[float, float], p1: tuple[float, float]) -> tuple[str, tuple[float, float], bool]:
     c1 = (p0[0] + (p1[0] - p0[0]) * 0.55, p0[1])
     c2 = (p1[0] - (p1[0] - p0[0]) * 0.15, p1[1])
+    return _curve_with(p0, c1, c2, p1)
+
+
+def _curve_with(p0, c1, c2, p1) -> tuple[str, tuple[float, float], bool]:
     d = (
         f"M{p0[0]:.1f},{p0[1]:.1f} C{c1[0]:.1f},{c1[1]:.1f} "
         f"{c2[0]:.1f},{c2[1]:.1f} {p1[0]:.1f},{p1[1]:.1f}"
     )
     mid = _cubic(p0, c1, c2, p1, 0.5)
     return d, mid, abs(p1[0] - p0[0]) >= abs(p1[1] - p0[1])
+
+
+def _curve_samples(p0, c1, c2, p1, n: int = 16) -> list[tuple[float, float]]:
+    return [_cubic(p0, c1, c2, p1, i / n) for i in range(n + 1)]
+
+
+def _bow_controls(p0, p1, sign: float):
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    dist = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / dist, dx / dist
+    # sign < 0 prefers upward; sign > 0 prefers downward.
+    if (sign < 0 and ny > 0) or (sign > 0 and ny < 0):
+        nx, ny = -nx, -ny
+    bend = max(72.0, dist * 0.42)
+    c1 = (p0[0] + dx * 0.28 + nx * bend, p0[1] + dy * 0.28 + ny * bend)
+    c2 = (p0[0] + dx * 0.72 + nx * bend, p0[1] + dy * 0.72 + ny * bend)
+    return c1, c2
+
+
+def _curve_around(p0, p1, obstacles: list[Box]) -> tuple[str, tuple[float, float], bool]:
+    """The plain curve when it misses other boxes; otherwise an arc, then an elbow."""
+    c1 = (p0[0] + (p1[0] - p0[0]) * 0.55, p0[1])
+    c2 = (p1[0] - (p1[0] - p0[0]) * 0.15, p1[1])
+    if _path_clear(_curve_samples(p0, c1, c2, p1), obstacles):
+        return _curve_with(p0, c1, c2, p1)
+    for sign in (-1.0, 1.0):
+        b1, b2 = _bow_controls(p0, p1, sign)
+        if _path_clear(_curve_samples(p0, b1, b2, p1), obstacles):
+            return _curve_with(p0, b1, b2, p1)
+    return _elbow(p0, p1, obstacles)
 
 
 def _cubic(p0, c1, c2, p1, t: float) -> tuple[float, float]:
@@ -1234,7 +1349,151 @@ def _seg_hits_rect(a, b, box: Box, pad: float) -> bool:
 
 
 # ---------------------------------------------------------------- title band
-def _chrome(diagram, m, fonts, primary, boxes, header):
+def _path_points(d: str) -> list[tuple[float, float]]:
+    nums: list[float] = []
+    cmds: list[tuple[str, int]] = []
+    i, n = 0, len(d)
+    while i < n:
+        ch = d[i]
+        if ch in "MLC":
+            cmds.append((ch, len(nums)))
+            i += 1
+            continue
+        if ch in " ,\t":
+            i += 1
+            continue
+        j = i + 1 if ch in "+-" else i
+        while j < n and (d[j].isdigit() or d[j] == "."):
+            j += 1
+        nums.append(float(d[i:j]))
+        i = j
+    pts: list[tuple[float, float]] = []
+    for k, (cmd, idx) in enumerate(cmds):
+        end = cmds[k + 1][1] if k + 1 < len(cmds) else len(nums)
+        chunk = nums[idx:end]
+        if cmd in "ML":
+            pts.extend((chunk[t], chunk[t + 1]) for t in range(0, len(chunk) - 1, 2))
+        elif cmd == "C" and pts:
+            p0 = pts[-1]
+            for t in range(0, len(chunk) - 5, 6):
+                c1 = (chunk[t], chunk[t + 1])
+                c2 = (chunk[t + 2], chunk[t + 3])
+                p1 = (chunk[t + 4], chunk[t + 5])
+                pts.extend(_cubic(p0, c1, c2, p1, s / 16) for s in range(1, 17))
+                p0 = p1
+    return pts
+
+
+def _translate_path(d: str, dx: float, dy: float) -> str:
+    if not dx and not dy:
+        return d
+    out: list[str] = []
+    i, n = 0, len(d)
+    pair = 0
+    while i < n:
+        ch = d[i]
+        if ch in "MLC":
+            out.append(ch)
+            pair = 0
+            i += 1
+            continue
+        if ch in " ,\t":
+            out.append(ch)
+            i += 1
+            continue
+        j = i + 1 if ch in "+-" else i
+        while j < n and (d[j].isdigit() or d[j] == "."):
+            j += 1
+        value = float(d[i:j]) + (dx if pair % 2 == 0 else dy)
+        out.append(f"{value:.1f}")
+        pair += 1
+        i = j
+    return "".join(out)
+
+
+def _clear_label(label: Label, obstacles: list[Box], fonts: FontBook, primary: str) -> None:
+    """Slide an arrow label off any box it lands on. Leave it when it is already clear."""
+    base_x, base_y = label.x, label.y
+    for dx, dy in (
+        (0, 0),
+        (0, -24), (0, 22),
+        (34, -12), (-34, -12),
+        (0, -46), (0, 40),
+        (52, 0), (-52, 0),
+    ):
+        label.x = base_x + dx
+        label.y = base_y + dy
+        rect = _label_bounds(label, fonts, primary)
+        if not any(_rect_hits(rect, (box.x, box.y, box.right, box.bottom), 3) for box in obstacles):
+            return
+    label.x, label.y = base_x, base_y
+
+
+def _label_bounds(label: Label, fonts: FontBook, primary: str) -> tuple[float, float, float, float]:
+    width = fonts.measure(label.text, primary, label.size)
+    if label.anchor == "middle":
+        x = label.x - width / 2
+    elif label.anchor == "end":
+        x = label.x - width
+    else:
+        x = label.x
+    y = label.y - label.size * 0.85
+    return x, y, x + width, y + label.size
+
+
+def _arrow_extrema(arrows: list[Routed], fonts: FontBook, primary: str) -> tuple[list[float], list[float]]:
+    xs: list[float] = []
+    ys: list[float] = []
+    for arrow in arrows:
+        for x, y in _path_points(arrow.d):
+            xs.append(x)
+            ys.append(y)
+        if arrow.label:
+            x1, y1, x2, y2 = _label_bounds(arrow.label, fonts, primary)
+            xs.extend((x1, x2))
+            ys.extend((y1, y2))
+    return xs, ys
+
+
+def _fit_arrows(items, floating, arrows: list[Routed], m, header: float, fonts: FontBook, primary: str) -> None:
+    """Shift the picture down or right when an arrow would leave the page.
+
+    A no-op when every arrow already sits inside the margin, so existing
+    figures keep their coordinates.
+    """
+    xs, ys = _arrow_extrema(arrows, fonts, primary)
+    if not xs:
+        return
+    dx = max(0.0, m.margin - min(xs))
+    dy = max(0.0, (m.margin + header) - min(ys))
+    if dx < 0.4 and dy < 0.4:
+        return
+    for item in items:
+        _move_box(item.box, dx, dy)
+        for child in item.children:
+            _move_box(child, dx, dy)
+    for box in floating:
+        _move_box(box, dx, dy)
+    for index, arrow in enumerate(arrows):
+        label = arrow.label
+        if label is not None:
+            label = Label(
+                label.x + dx, label.y + dy, label.text, label.size, label.anchor,
+                label.weight, label.fill, label.rotate,
+                None if label.pivot is None else (label.pivot[0] + dx, label.pivot[1] + dy),
+                label.halo,
+            )
+        arrows[index] = Routed(
+            d=_translate_path(arrow.d, dx, dy),
+            color=arrow.color,
+            sw=arrow.sw,
+            dash=arrow.dash,
+            marker=arrow.marker,
+            label=label,
+        )
+
+
+def _chrome(diagram, m, fonts, primary, boxes, header, arrows: list[Routed] | None = None):
     del header
     margin = m.margin
     title = diagram.title or ""
@@ -1242,8 +1501,14 @@ def _chrome(diagram, m, fonts, primary, boxes, header):
     star_w = (m.title * 0.9 + 28) if diagram.star and title else 0.0
     sub_w = fonts.measure(diagram.subtitle, primary, m.text) + 18 if diagram.subtitle else 0.0
     badge_w = fonts.measure(diagram.badge, primary, m.name) + 48 if diagram.badge else 0.0
-    content_right = max((b.right for b in boxes), default=margin) + margin
-    content_bottom = max((b.bottom for b in boxes), default=margin) + margin
+    extra_r = extra_b = 0.0
+    if arrows:
+        xs, ys = _arrow_extrema(arrows, fonts, primary)
+        if xs:
+            extra_r = max(xs)
+            extra_b = max(ys)
+    content_right = max(max((b.right for b in boxes), default=margin), extra_r) + margin
+    content_bottom = max(max((b.bottom for b in boxes), default=margin), extra_b) + margin
     header_right = margin + title_w + star_w + sub_w + (24 if diagram.badge else 0) + badge_w + margin
     width = int(math.ceil(max(content_right, header_right, margin * 2 + 80)))
     height = int(math.ceil(max(content_bottom, margin * 2 + m.title, 80)))
