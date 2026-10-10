@@ -25,6 +25,19 @@ TINY = {
 }
 
 
+def test_a_ulp_does_not_move_text_by_a_tenth():
+    # Python 3.12's float sum() and 3.11's differ by about one ulp. At a
+    # .1f boundary that becomes a 0.1px shift and a different PNG.
+    fonts = font_book()
+
+    def placed(x: float) -> str:
+        draw = Draw(1, fonts, VIRGIL_FAMILY)
+        draw.text(x, 10, "1024", size=20, anchor="start")
+        return draw.svg()
+
+    assert placed(380.45) == placed(380.45000000000005)
+
+
 def test_svg_is_well_formed_and_embeds_both_faces():
     svg = render(TINY)
     root = ET.fromstring(svg)
