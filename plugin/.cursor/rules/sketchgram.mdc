@@ -1,0 +1,8 @@
+---
+description: Sketch a model with sketchgram when asked for an architecture diagram from PyTorch, JAX, or prose.
+alwaysApply: false
+---
+
+Follow the sketchgram skill.
+
+Use the sketchgram MCP tools. Call get_spec_schema if a field is unclear, validate_spec before drawing, and render_diagram for the picture. If the picture is wrong, change the spec and render again. Do not generate the image yourself, and do not call another model to draw it.
