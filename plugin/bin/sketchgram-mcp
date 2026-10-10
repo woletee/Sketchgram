@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Start the sketchgram MCP server.
+
+Tries an installed sketchgram first. If that import fails, it loads the
+checkout that contains this plugin (the directory above plugin/). Either way
+the mcp extra has to be installed. The server itself never calls a model.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+
+def _main():
+    try:
+        from sketchgram.mcp_server import main
+
+        return main
+    except ImportError:
+        pass
+    repo = Path(__file__).resolve().parents[2]
+    src = repo / "src"
+    if (src / "sketchgram").is_dir():
+        sys.path.insert(0, str(src))
+        try:
+            from sketchgram.mcp_server import main
+
+            return main
+        except ImportError:
+            pass
+    sys.stderr.write(
+        "sketchgram-mcp needs the library and the mcp extra.\n"
+        "From this repo: pip install -e '.[mcp]'\n"
+        "Once the package is on an index: uvx --from 'sketchgram[mcp]' sketchgram-mcp\n"
+    )
+    raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    _main()()

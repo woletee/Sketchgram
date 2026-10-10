@@ -6,6 +6,28 @@ I got tired of dragging boxes around when I wanted a sketch of a model. sketchgr
 
 That picture is [`docs/overview.yaml`](docs/overview.yaml), rendered by the library. Nothing in it was drawn by hand, and no model was asked to invent pixels. A spec and a seed decide the picture.
 
+The same rule holds for the whole stack. The library lays the spec out and draws it. The CLI, the MCP server, and the plugin are three ways to hand it a spec. They sit on top of one pipeline:
+
+![spec, then layout, then primitives, then SVG or PNG](docs/architecture.png)
+
+[`docs/architecture.yaml`](docs/architecture.yaml). CLI, MCP, and the plugin ask. The library validates, places the groups, routes the arrows, and draws with Virgil and Mali. SVG and PNG come out the bottom.
+
+## Install
+
+Python 3.10 or newer.
+
+```bash
+pip install -e .
+```
+
+PNG needs Cairo on the machine (`libcairo`), because rasterising goes through CairoSVG. The SVG already has the fonts embedded, so it looks the same on a machine that does not have them installed.
+
+The MCP server is an extra. Install it when you want the server or the plugin:
+
+```bash
+pip install -e '.[mcp]'
+```
+
 ## Draw one
 
 ```python
@@ -15,7 +37,33 @@ svg = render("diagram.yaml")          # a dict, a YAML string, or a path
 render_png("diagram.yaml", "out.png")
 ```
 
-PNG needs Cairo on the machine (`libcairo`), because rasterising goes through CairoSVG. The SVG already has the fonts embedded, so it looks the same on a machine that does not have them installed.
+## A spec
+
+```yaml
+title: Stage 1 VAE backbone
+style: {palette: pastel, font: virgil, text_size: large}
+groups:
+  - id: enc
+    label: MRI encoder
+    color: teal
+    blocks:
+      - {id: e1, label: E1, sub: "96·128²", shrink: 0.8}
+  - id: dec
+    label: CT decoder
+    color: purple
+    blocks:
+      - {id: d1, label: D1, sub: "48·256²"}
+arrows:
+  - {from: e1, to: dec, label: z}
+notes:
+  - {kind: loss, label: "β·KL", text: "keeps the latent smooth"}
+```
+
+`shrink` is how tall a bar is next to a full one, so `0.8` is a little shorter. Inside a group the blocks sit in a row (or a column) and the arrows find a way around the boxes.
+
+Colours are `teal`, `orange`, `purple`, `pink` and `gray`, from the `pastel` palette. Text sizes are `small`, `medium` and `large`. An arrow can name a block or a whole group. A `loss` note is the pink card. Set `style.seed` when you want a second run to land on the same wobble.
+
+Every field, with its default, is in [`docs/spec.md`](docs/spec.md). `sketchgram.json_schema()` is the JSON Schema. It is also checked in at `src/sketchgram/diagram.schema.json`.
 
 ## From the terminal
 
@@ -32,20 +80,20 @@ If a field is wrong, the message names it. `groups.0.color` and `arrows.1.from` 
 
 ## From an MCP client
 
-Same drawing, over stdio, so a client can ask for a picture. The server does not call a model. It is an optional extra:
+Same drawing, over stdio, so a client can ask for a picture. The server does not call a model.
 
 ```bash
 pip install 'sketchgram[mcp]'
 sketchgram-mcp
 ```
 
-or, without installing it yourself:
+or, once the package is on an index:
 
 ```bash
 uvx --from 'sketchgram[mcp]' sketchgram-mcp
 ```
 
-The tools are `render_diagram` (YAML string or an object, png or svg), `validate_spec`, `list_styles`, and `get_spec_schema`.
+The tools are `render_diagram` (YAML string or an object, png or svg), `validate_spec`, `list_styles`, and `get_spec_schema`. [`docs/mcp.md`](docs/mcp.md) lists the arguments.
 
 ### Claude Desktop
 
@@ -88,37 +136,19 @@ Same block, in `~/.cursor/mcp.json` or the project's `.cursor/mcp.json`:
 
 If the extra is already installed, `command` can be `sketchgram-mcp` and `args` can be empty.
 
-## A spec
+## The plugin
 
-```yaml
-title: Stage 1 VAE backbone
-style: {palette: pastel, font: virgil, text_size: large}
-groups:
-  - id: enc
-    label: MRI encoder
-    color: teal
-    blocks:
-      - {id: e1, label: E1, sub: "96·128²", shrink: 0.8}
-  - id: dec
-    label: CT decoder
-    color: purple
-    blocks:
-      - {id: d1, label: D1, sub: "48·256²"}
-arrows:
-  - {from: e1, to: dec, label: z}
-notes:
-  - {kind: loss, label: "β·KL", text: "keeps the latent smooth"}
+The last piece is for a client that should write the spec itself. `plugin/` carries a skill and the server. The skill reads a PyTorch or JAX module, or a paragraph, picks groups and blocks, uses `shrink` for a downsample and an arrow for a skip, puts a loss in a note, then calls `get_spec_schema`, `validate_spec`, and `render_diagram`. It looks at the picture and edits the spec. It does not draw a replacement.
+
+[`docs/plugin.md`](docs/plugin.md) is the layout, the Claude Code manifest, and the Cursor files, including where I am sure of the format and where I am not. From this checkout, Claude Code loads it with:
+
+```bash
+claude --plugin-dir plugin
 ```
 
-`shrink` is how tall a block is next to the tallest bar in its row, so `0.8` is a little shorter. Inside a group the blocks sit in a row (or a column) and the arrows find a way around the boxes.
-
-Colours are `teal`, `orange`, `purple`, `pink` and `gray`, from the `pastel` palette. Text sizes are `small`, `medium` and `large`. An arrow can name a block or a whole group. A `loss` note is the pink card. Set `style.seed` when you want a second run to land on the same wobble.
-
-The specs in [`examples/`](examples/) are what the pictures below were drawn from. Two of them are the stage-1 studies (a conditional VAE, and a UNIT-style VAE). The others are smaller sketches of models I keep redrawing.
-
-`sketchgram.json_schema()` is the JSON Schema for the spec. It is also checked in at `src/sketchgram/diagram.schema.json`.
-
 ## Gallery
+
+The specs in [`examples/`](examples/) are what the pictures below were drawn from. Two of them, not shown here, are the stage-1 studies (a conditional VAE, and a UNIT-style VAE). The others are smaller sketches of models I keep redrawing.
 
 ### Variational autoencoder
 
@@ -157,3 +187,5 @@ Virgil is Excalidraw's hand-drawn face. The copy here is the official SIL OFL 1.
 ## Licence
 
 The code is MIT. The fonts stay under the OFL.
+
+How I run the tests is in [CONTRIBUTING.md](CONTRIBUTING.md). What landed, and the order to merge it, is in [CHANGELOG.md](CHANGELOG.md).

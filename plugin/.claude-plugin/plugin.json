@@ -1,0 +1,19 @@
+{
+  "name": "sketchgram",
+  "displayName": "sketchgram",
+  "version": "0.1.0",
+  "description": "Turn model code or a short description into a hand-drawn architecture diagram. The drawing stays local.",
+  "author": {
+    "name": "woletee",
+    "url": "https://github.com/woletee"
+  },
+  "repository": "https://github.com/woletee/Sketchgram",
+  "license": "MIT",
+  "keywords": ["diagram", "architecture", "yaml"],
+  "mcpServers": {
+    "sketchgram": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/sketchgram-mcp"]
+    }
+  }
+}

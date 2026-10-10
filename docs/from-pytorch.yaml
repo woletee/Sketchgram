@@ -1,0 +1,49 @@
+# Worked example. A small PyTorch encoder, drawn from the module, not from memory.
+title: a small encoder
+style:
+  palette: pastel
+  font: virgil
+  text_size: small
+  seed: 3
+groups:
+  - id: inp
+    frame: false
+    row: 0
+    col: 0
+    valign: center
+    blocks:
+      - {id: x, kind: input, label: image, sub: "3·H·W"}
+  - id: enc
+    label: encoder
+    sub: stride 2 shrinks the bar
+    color: teal
+    row: 0
+    col: 1
+    flow: column
+    blocks:
+      - {id: stem, label: stem, sub: "64", shrink: 1, width: 1.7}
+      - {id: d1, label: down, sub: "128", shrink: 0.72, width: 1.3}
+      - {id: d2, label: down, sub: "256", shrink: 0.48, width: 0.95}
+  - id: lat
+    label: latent
+    color: purple
+    row: 0
+    col: 2
+    valign: end
+    blocks:
+      - {id: mu, kind: latent, label: μ, lines: ["32"]}
+      - {id: lv, kind: latent, label: "log σ²", lines: ["32"]}
+arrows:
+  - {from: x, to: stem}
+  - {from: stem, to: d1}
+  - {from: d1, to: d2}
+  - {from: d2, to: mu}
+  - {from: d2, to: lv}
+notes:
+  - kind: loss
+    label: "β·KL"
+    text: "on μ and log σ²"
+    row: 1
+    col: 0
+    colspan: 3
+    halign: center

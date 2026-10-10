@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sketchgram": {
+      "command": "python3",
+      "args": ["${workspaceFolder}/plugin/bin/sketchgram-mcp"]
+    }
+  }
+}
