@@ -7,6 +7,8 @@ from pathlib import Path
 from sketchgram import render, render_png
 from sketchgram.spec import load_spec
 
+from pngdiff import assert_same_png
+
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugin"
 
@@ -32,7 +34,7 @@ def test_every_example_and_docs_yaml_validates_and_renders():
         assert png.startswith(b"\x89PNG\r\n\x1a\n")
         sibling = spec.with_suffix(".png")
         assert sibling.is_file(), f"{spec.name} has no rendered PNG"
-        assert sibling.read_bytes() == png
+        assert_same_png(png, sibling.read_bytes(), spec.name)
 
 
 def test_skill_quotes_the_worked_examples():

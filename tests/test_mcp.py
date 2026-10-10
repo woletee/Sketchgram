@@ -49,7 +49,7 @@ def _call(name: str, arguments: dict | None = None):
         async with Client(build_server()) as client:
             return await client.call_tool(name, arguments or {})
 
-    return asyncio.run(go())
+    return asyncio.run(asyncio.wait_for(go(), timeout=30))
 
 
 def _text(result) -> str:
@@ -72,7 +72,7 @@ def test_four_tools_are_listed():
             listed = await client.list_tools()
             return {tool.name: tool.description or "" for tool in listed.tools}
 
-    tools = asyncio.run(go())
+    tools = asyncio.run(asyncio.wait_for(go(), timeout=30))
     assert set(tools) == {"render_diagram", "validate_spec", "list_styles", "get_spec_schema"}
     assert "png" in tools["render_diagram"]
     assert "svg" in tools["render_diagram"]
@@ -188,6 +188,6 @@ def test_stdio_script_lists_the_tools():
             checked = await client.call_tool("validate_spec", {"spec": TINY})
             return names, checked
 
-    names, checked = asyncio.run(go())
+    names, checked = asyncio.run(asyncio.wait_for(go(), timeout=30))
     assert names == {"render_diagram", "validate_spec", "list_styles", "get_spec_schema"}
     assert json.loads(_text(checked)) == {"ok": True}

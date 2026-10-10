@@ -3,6 +3,7 @@
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from pngdiff import assert_same_png
 from sketchgram import render, render_png
 from sketchgram.fonts import font_book
 from sketchgram.layout import _label_bounds, _path_points, _seg_hits_rect, layout_diagram
@@ -45,7 +46,7 @@ def test_every_example_renders_its_committed_png():
             assert phrase in svg, phrase
         fresh = render_png(spec, scale=2)
         assert fresh.startswith(b"\x89PNG\r\n\x1a\n")
-        assert fresh == png_path.read_bytes()
+        assert_same_png(fresh, png_path.read_bytes(), name)
         problems = layout_problems(spec)
         assert problems == [], problems
 

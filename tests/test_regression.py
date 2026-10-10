@@ -3,6 +3,7 @@
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from pngdiff import assert_same_png
 from sketchgram import render, render_png
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,4 +61,4 @@ def test_figures_render_the_same_svg_and_png_that_are_committed():
             assert phrase in svg, phrase
         fresh = render_png(spec, scale=2)
         assert fresh.startswith(b"\x89PNG\r\n\x1a\n")
-        assert fresh == png_path.read_bytes()
+        assert_same_png(fresh, png_path.read_bytes(), spec.name)
