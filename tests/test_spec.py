@@ -69,6 +69,36 @@ def test_rejects_duplicate_ids_and_dangling_arrows():
         load_spec(_diagram(arrows=[{"from": "e1", "to": "missing"}]))
 
 
+def test_yaml_keeps_words_and_decimal_numbers():
+    diagram = load_spec("title: no\nstyle: {seed: 010}\n")
+    assert diagram.title == "no"
+    assert diagram.style.seed == 10
+    dated = load_spec("title: 2010-01-02\n")
+    assert dated.title == "2010-01-02"
+    with pytest.raises(SpecError):
+        load_spec("groups:\n  - {id: g, gap: 1:30, blocks: []}\n")
+
+
+def test_rejects_an_arrow_that_points_at_itself():
+    with pytest.raises(SpecError, match="itself"):
+        load_spec(
+            _diagram(
+                arrows=[{"from": "e1", "to": "e1", "label": "loop"}],
+            )
+        )
+
+
+def test_rejects_a_grid_index_past_the_page():
+    with pytest.raises(SpecError, match="less than or equal"):
+        load_spec(
+            _diagram(
+                groups=[{"id": "g", "label": "G", "row": 100000, "blocks": []}],
+                arrows=[],
+                notes=[],
+            )
+        )
+
+
 def test_rejects_non_positive_shrink_and_missing_file():
     with pytest.raises(SpecError):
         load_spec(_diagram(groups=[{"id": "g", "label": "G", "blocks": [{"id": "a", "label": "A", "shrink": 0}]}]))
