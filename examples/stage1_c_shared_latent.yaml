@@ -1,0 +1,284 @@
+# Stage 1 conditional VAE, experiment C. Same blocks, groups and losses as the
+# hand-drawn v16 figure; positions come from the auto-layout, not from pixels.
+title: "MRI → CT v16 · STAGE 1 CONDITIONAL VAE · EXPERIMENT C (C_shared_latent.yaml)"
+star: true
+style:
+  palette: pastel
+  font: virgil
+  text_size: large
+  seed: 16
+
+groups:
+  - id: mri_in
+    frame: false
+    flow: column
+    color: gray
+    row: 0
+    col: 0
+    blocks:
+      - {id: stack, kind: input, label: "MRI stack", sub: "5 slices · 5×256²"}
+      - {id: sobel, kind: input, label: "Sobel edge map", sub: "middle slice · 1×256²"}
+      - {id: codes, kind: input, label: "seq + orient codes", sub: "4 + 4 learned · 8×256²"}
+
+  - id: enc
+    label: "MRI ENCODER · student · the inference path"
+    color: teal
+    row: 0
+    col: 1
+    caption: "Stem: 1 ResBlock · each E: ResBlock → 4×4 conv, stride 2 → ResBlock"
+    blocks:
+      - {id: plus, kind: circle, label: "+"}
+      - {id: stem, label: Stem, sub: "48·256²", shrink: 1.0, width: 0.82}
+      - {id: e1, label: E1, sub: "96·128²", shrink: 0.77, width: 0.96}
+      - {id: e2, label: E2, sub: "192·64²", shrink: 0.59, width: 1.15}
+      - {id: e3, label: E3, sub: "384·32²", shrink: 0.45, width: 1.37}
+      - {id: e4, label: E4, sub: "384·16²", shrink: 0.34, width: 1.37}
+      - id: bn
+        kind: card
+        label: Bottleneck
+        sub: "384·16²"
+        lines:
+          - ResBlock
+          - "GN · MHSA · 6 heads"
+          - Dropout2d 0.1
+          - ResBlock
+      - id: post
+        kind: card
+        label: Posterior
+        sub: "2 × 8·16²"
+        lines:
+          - {text: "μ, log σ²", weight: bold, size: name}
+          - "GN · SiLU · 1×1"
+          - "384 → 16, split"
+
+  - id: zcol
+    frame: false
+    color: teal
+    row: 0
+    col: 2
+    blocks:
+      - id: z_mri
+        kind: latent
+        label: z_mri
+        lines:
+          - {text: "8 × 16 × 16", weight: bold, size: name}
+          - "z = μ + σ·ε"
+          - {text: "test: z = μ", size: small, fill: muted}
+
+  - id: dec
+    label: "SHARED CT DECODER · one set of weights for both paths"
+    sub: "no skip connections"
+    color: purple
+    row: 0
+    col: 3
+    rowspan: 2
+    caption: "each D: bilinear ×2 → conv 3×3 → 2 ResBlocks"
+    blocks:
+      - id: din
+        label: in
+        shrink: 0.34
+        width: 1.2
+        sub: |
+          384·16²
+          conv 3×3
+          8 → 384
+      - id: dbn
+        kind: card
+        label: Bottleneck
+        sub: "384·16²"
+        lines:
+          - ResBlock
+          - "GN · MHSA · 6 heads"
+          - Dropout2d 0.1
+          - ResBlock
+      - {id: d1, label: D1, sub: "384·32²", shrink: 0.45, width: 1.37}
+      - {id: d2, label: D2, sub: "192·64²", shrink: 0.59, width: 1.15}
+      - {id: d3, label: D3, sub: "96·128²", shrink: 0.77, width: 0.96}
+      - {id: d4, label: D4, sub: "48·256²", shrink: 1.0, width: 0.82}
+      - id: head
+        kind: card
+        label: Head
+        lines:
+          - "ResBlock (48)"
+          - "GN → SiLU"
+          - "conv 3×3 48 → 1"
+          - linear output
+          - "clip −1…1"
+
+  - id: ct_in
+    frame: false
+    flow: column
+    color: gray
+    row: 2
+    col: 0
+    blocks:
+      - {id: ct_y, kind: input, label: "Real CT slice y", sub: "1×256²"}
+
+  - id: ct_enc
+    label: "TRAINING ONLY · deleted when the checkpoint is loaded for inference"
+    sub: "CT ENCODER · teacher · same design, 1-channel input"
+    sub_style: title
+    color: orange
+    dashed: true
+    row: 2
+    col: 1
+    caption: "Stem: 1 ResBlock (1→48), then as above · no scan codes, no edge map"
+    blocks:
+      - {id: cstem, label: Stem, sub: "48·256²", shrink: 1.0, width: 0.82}
+      - {id: ce1, label: E1, sub: "96·128²", shrink: 0.77, width: 0.96}
+      - {id: ce2, label: E2, sub: "192·64²", shrink: 0.59, width: 1.15}
+      - {id: ce3, label: E3, sub: "384·32²", shrink: 0.45, width: 1.37}
+      - {id: ce4, label: E4, sub: "384·16²", shrink: 0.34, width: 1.37}
+      - id: cbn
+        kind: card
+        label: Bottleneck
+        sub: "384·16²"
+        lines:
+          - ResBlock
+          - "GN · MHSA · 6 heads"
+          - Dropout2d 0.1
+          - ResBlock
+      - id: cpost
+        kind: card
+        label: Posterior
+        sub: "2 × 8·16²"
+        lines:
+          - {text: "μ, log σ²", weight: bold, size: name}
+          - "GN · SiLU · 1×1"
+          - "384 → 16, split"
+
+  - id: zctcol
+    frame: false
+    color: orange
+    row: 2
+    col: 2
+    blocks:
+      - id: z_ct
+        kind: latent
+        dashed: true
+        label: z_ct
+        lines:
+          - {text: "8 × 16 × 16", weight: bold, size: name}
+          - "z = μ + σ·ε"
+          - {text: "training only", size: small, fill: muted}
+
+arrows:
+  - {from: stack, to: plus, route: curve, head: false, color: gray}
+  - {from: sobel, to: plus, route: curve, head: false, color: gray}
+  - {from: codes, to: plus, route: curve, head: false, color: gray}
+  - {from: plus, to: stem, color: gray}
+  - {from: stem, to: e1, color: teal}
+  - {from: e1, to: e2, color: teal}
+  - {from: e2, to: e3, color: teal}
+  - {from: e3, to: e4, color: teal}
+  - {from: e4, to: bn, color: teal}
+  - {from: bn, to: post, color: teal}
+  - {from: post, to: z_mri, color: teal}
+  - {from: z_mri, to: kl_m, dashed: true, head: false, color: pink}
+  - {from: ct_y, to: cstem, color: orange}
+  - {from: cstem, to: ce1, color: orange, dashed: true}
+  - {from: ce1, to: ce2, color: orange, dashed: true}
+  - {from: ce2, to: ce3, color: orange, dashed: true}
+  - {from: ce3, to: ce4, color: orange, dashed: true}
+  - {from: ce4, to: cbn, color: orange, dashed: true}
+  - {from: cbn, to: cpost, color: orange, dashed: true}
+  - {from: cpost, to: z_ct, color: orange, dashed: true}
+  - {from: z_ct, to: kl_c, dashed: true, head: false, color: pink}
+  - {from: shared, to: z_mri, label: "pulls z_mri toward z_ct", color: pink, sw: 2.4}
+  - {from: sg, to: z_ct, dashed: true, head: false, color: orange}
+  - {from: shared, to: sg, dashed: true, head: false, color: orange}
+  - {from: z_mri, to: din, label: z_mri, color: teal, sw: 2.4}
+  - {from: z_ct, to: din, label: z_ct, color: orange, dashed: true, sw: 2.3}
+  - {from: din, to: dbn, color: purple}
+  - {from: dbn, to: d1, color: purple}
+  - {from: d1, to: d2, color: purple}
+  - {from: d2, to: d3, color: purple}
+  - {from: d3, to: d4, color: purple}
+  - {from: d4, to: head, color: purple}
+  - {from: head, to: ct_pred, color: teal, sw: 2.2}
+  - {from: head, to: ct_recon, color: orange, dashed: true, sw: 2.2}
+
+notes:
+  - id: ch14
+    kind: callout
+    label: "14 ch"
+    attach: plus
+    place: below
+  - id: ch1
+    kind: callout
+    label: "1 ch"
+    attach: ct_y
+    place: right
+  - id: kl_m
+    kind: loss
+    label: "β·KL(· || N(0,I))"
+    attach: z_mri
+    place: above
+  - id: kl_c
+    kind: loss
+    label: "β·KL(· || N(0,I))"
+    attach: z_ct
+    place: below
+  - id: shared
+    kind: loss
+    label: "λs · L_shared"
+    row: 1
+    col: 1
+    halign: end
+    lines:
+      - "NMSE(μ_mri, sg[μ_ct])"
+      - {text: "mean (μ_mri − μ_ct)² ÷ var(μ_ct)", size: small, fill: muted}
+  - id: sg
+    kind: note
+    shape: circle
+    label: sg
+    color: pink
+    row: 1
+    col: 2
+    halign: center
+  - id: sg_note
+    kind: callout
+    label: "stop-grad: teacher not pulled"
+    attach: sg
+    place: below
+  - id: ct_pred
+    kind: note
+    shape: output
+    label: CT_pred
+    text: "1×256² · from MRI"
+    color: teal
+    attach: head
+    place: above
+  - id: ct_recon
+    kind: note
+    shape: output
+    label: CT_recon
+    text: "1×256² · from CT"
+    color: orange
+    dashed: true
+    attach: head
+    place: below
+  - id: losses
+    kind: legend
+    label: "LOSSES · experiment C"
+    row: 2
+    col: 3
+    fill_cell: true
+    footer: "Inference: MRI path only, CT encoder deleted"
+    footer_color: teal
+    items:
+      - label: "MRI→CT image loss  ×1"
+        text: |
+          Charbonnier + 0.3·(1−SSIM) + 0.1·edge + 0.3·LPIPS
+          vs the real CT y · body pixels count more
+      - label: "CT→CT reconstruction  ×0.5"
+        text: "same terms, on CT_recon · teacher only"
+      - label: "λs · L_shared latent match"
+        text: "NMSE(μ_mri, sg[μ_ct]) · 0 before epoch 5, 1.0 by epoch 14"
+      - label: "β · KL on both latents"
+        text: "β = 1e-4, ramped in over the first 10 epochs"
+    key:
+      - {label: "MRI path (kept)", color: teal}
+      - {label: "CT teacher (training only)", color: orange, dashed: true}
+      - {label: "shared decoder", color: purple}
+      - {label: "loss terms", color: pink}

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sketchgram"
+version = "0.1.0"
+description = "Hand-drawn architecture diagrams from a short YAML spec"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "woletee"}]
+keywords = ["diagram", "svg", "architecture", "excalidraw"]
+dependencies = [
+    "pydantic>=2",
+    "PyYAML>=6",
+    "cairosvg>=2.7.0",
+    "fonttools>=4.40",
+    "brotli>=1.0.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+sketchgram = ["fonts/*/*", "diagram.schema.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

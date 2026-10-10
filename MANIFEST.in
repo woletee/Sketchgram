@@ -1,0 +1,2 @@
+recursive-include src/sketchgram/fonts *
+include src/sketchgram/diagram.schema.json

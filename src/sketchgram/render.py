@@ -1,0 +1,129 @@
+"""Turn a spec into an SVG string, and optionally a PNG."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from sketchgram.draw import Draw
+from sketchgram.fonts import activate_fontconfig, font_book
+from sketchgram.layout import Box, Label, Scene, layout_diagram
+from sketchgram.spec import Diagram, load_spec
+
+
+def render(spec: Diagram | dict | str | Path) -> str:
+    """Draw `spec` (a dict, a YAML/JSON string, or a path) and return an SVG document."""
+    diagram = load_spec(spec)
+    fonts = font_book()
+    scene = layout_diagram(diagram, fonts)
+    return _draw(scene, fonts)
+
+
+def render_png(
+    spec: Diagram | dict | str | Path,
+    dest: str | Path | None = None,
+    *,
+    scale: float = 2.0,
+) -> bytes:
+    """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
+    svg = render(spec)
+    activate_fontconfig()
+    import cairosvg
+
+    png = cairosvg.svg2png(
+        bytestring=svg.encode("utf-8"),
+        scale=scale,
+        background_color="white",
+    )
+    if dest is not None:
+        Path(dest).write_bytes(png)
+    return png
+
+
+def _draw(scene: Scene, fonts) -> str:
+    draw = Draw(scene.seed, fonts, scene.primary)
+    draw.add(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{scene.width}" height="{scene.height}" '
+        f'viewBox="0 0 {scene.width} {scene.height}">'
+    )
+    draw.add("<defs><style>")
+    draw.add(fonts.face_css())
+    draw.add("</style></defs>")
+    draw.rect(0, 0, scene.width, scene.height, scene.background, scene.background, rx=0, sw=0)
+    if scene.star:
+        cx, cy, r = scene.star
+        draw.star(cx, cy, r, "#d9a400")
+    if scene.badge:
+        _shape(draw, scene.badge)
+    for box in scene.frames:
+        _shape(draw, box)
+    for box in scene.blocks:
+        _shape(draw, box)
+    for box in scene.notes:
+        _shape(draw, box)
+    for arrow in scene.arrows:
+        draw.path(arrow.d, color=arrow.color, sw=arrow.sw, dash=arrow.dash, marker=arrow.marker)
+    for label in scene.labels:
+        _label(draw, label, fonts, scene.primary)
+    for box in [scene.badge] if scene.badge else []:
+        for label in box.labels:
+            _label(draw, label, fonts, scene.primary)
+    for box in scene.frames + scene.blocks + scene.notes:
+        for label in box.labels:
+            _label(draw, label, fonts, scene.primary)
+    for arrow in scene.arrows:
+        if arrow.label:
+            _label(draw, arrow.label, fonts, scene.primary)
+    draw.add("</svg>")
+    return draw.svg()
+
+
+def _shape(draw: Draw, box: Box) -> None:
+    if box.kind == "text" or (box.kind == "group" and not box.frame):
+        return
+    opened = False
+    if box.rotate and box.pivot:
+        px, py = box.pivot
+        draw.add(f'<g transform="rotate({box.rotate:.2f} {px:.1f} {py:.1f})">')
+        opened = True
+    if box.kind == "circle":
+        r = min(box.w, box.h) / 2
+        draw.add(f'<circle cx="{box.cx:.1f}" cy="{box.cy:.1f}" r="{r:.1f}" fill="{box.fill}"/>')
+        draw._rough_circle(box.cx, box.cy, r, box.stroke, sw=box.sw)
+    else:
+        draw.rect(
+            box.x, box.y, box.w, box.h, box.fill, box.stroke,
+            rx=box.rx, sw=box.sw, dash=box.dash, hatch=box.hatch,
+        )
+        for chip in box.chips:
+            draw.rect(
+                chip.x, chip.y, chip.w, chip.h, chip.fill, chip.stroke,
+                rx=5, sw=1.4, dash=chip.dash,
+            )
+    if opened:
+        draw.add("</g>")
+
+
+def _label(draw: Draw, label: Label, fonts, primary: str) -> None:
+    opened = False
+    if label.rotate and label.pivot:
+        px, py = label.pivot
+        draw.add(f'<g transform="rotate({label.rotate:.2f} {px:.1f} {py:.1f})">')
+        opened = True
+    if label.halo and label.text:
+        width = fonts.measure(label.text, primary, label.size)
+        if label.anchor == "middle":
+            hx = label.x - width / 2 - 7
+        elif label.anchor == "end":
+            hx = label.x - width - 7
+        else:
+            hx = label.x - 7
+        draw.rect(
+            hx, label.y - label.size * 0.82, width + 14, label.size + 8,
+            "#ffffff", "#ffffff", rx=4, sw=0,
+        )
+    draw.text(
+        label.x, label.y, label.text, size=label.size, anchor=label.anchor,
+        weight=label.weight, fill=label.fill,
+    )
+    if opened:
+        draw.add("</g>")

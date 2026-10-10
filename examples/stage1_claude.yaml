@@ -1,0 +1,283 @@
+# Stage 1 of the ct-mri UNIT-style VAE, in the same hand-drawn style.
+title: "Stage 1 — code by CLAUDE (ct-mri-main)"
+subtitle: "FDDM initial conversion · UNIT-style VAE + GAN · FDDM_by_Claude · configs/fddm_synthrad.yml"
+badge: "code by CLAUDE"
+star: true
+style:
+  palette: pastel
+  font: virgil
+  text_size: large
+  seed: 7
+
+groups:
+  - id: mri_in
+    frame: false
+    flow: column
+    color: gray
+    row: 0
+    col: 0
+    blocks:
+      - {id: mri_x, kind: input, label: "MRI slice X", sub: "1×256² · scaled to −1…1"}
+      - {id: sobel_x, kind: input, label: "Sobel edge S(X)", sub: "fixed filter · 1×256²"}
+
+  - id: enc_a
+    label: "MRI ENCODER E_A · the test-time path · 3.08 M params"
+    sub: "size halves at each Down"
+    color: teal
+    row: 0
+    col: 1
+    caption: |
+      Down: 4×4 conv, stride 2 → InstanceNorm (none on Down1) → LeakyReLU 0.2
+      Res: conv 3×3 → IN → LeakyReLU → conv 3×3 → IN, + shortcut → LeakyReLU
+    blocks:
+      - {id: plus_a, kind: circle, label: "+"}
+      - {id: down1, label: Down1, sub: "64·128²", shrink: 0.77, width: 0.9}
+      - {id: down2, label: Down2, sub: "128·64²", shrink: 0.59, width: 1.05}
+      - {id: down3, label: Down3, sub: "256·32²", shrink: 0.45, width: 1.25}
+      - {id: res1, label: Res1, sub: "256·32²", shrink: 0.45, width: 1.25}
+      - {id: res2, label: Res2, sub: "256·32²", shrink: 0.45, width: 1.25}
+      - id: mu_a
+        kind: card
+        label: "μ head"
+        sub: "256·32²"
+        lines:
+          - {text: "μ only", weight: bold, size: name}
+          - "conv 1×1 · 256 → 256"
+          - "σ fixed at 1"
+
+  - id: za_col
+    frame: false
+    color: teal
+    row: 0
+    col: 2
+    blocks:
+      - id: z_a
+        kind: latent
+        label: z_A
+        lines:
+          - {text: "256 × 32 × 32", weight: bold, size: name}
+          - "z = μ + ε"
+          - {text: "test: z = μ", size: small, fill: muted}
+
+  - id: dec_b
+    label: "CT DECODER D_B · makes the CT · 2.80 M params"
+    sub: "no skip connections · used by both z_A and z_B"
+    color: purple
+    row: 0
+    col: 3
+    rowspan: 2
+    caption: |
+      each Up: bilinear ×2 → conv 3×3 → IN → ReLU
+      last Up: conv 3×3, 64 → 2, then tanh (no IN)
+    blocks:
+      - {id: din, label: in, sub: "256·32²", shrink: 0.45, width: 1.2}
+      - {id: dres1, label: Res1, sub: "256·32²", shrink: 0.45, width: 1.25}
+      - {id: dres2, label: Res2, sub: "256·32²", shrink: 0.45, width: 1.25}
+      - {id: up1, label: Up1, sub: "128·64²", shrink: 0.59, width: 1.05}
+      - {id: up2, label: Up2, sub: "64·128²", shrink: 0.77, width: 0.9}
+      - id: up3
+        label: Up3
+        sub: "2·256²"
+        shrink: 1.0
+        width: 0.7
+
+  - id: outs
+    frame: false
+    flow: column
+    color: teal
+    row: 0
+    col: 4
+    valign: center
+    blocks:
+      - {id: coarse, kind: output, label: "coarse CT · ch 0", sub: "1×256² · from z_A"}
+      - {id: edge, kind: output, label: "CT edge map · ch 1", sub: "1×256² · from z_A"}
+
+  - id: ct_in
+    frame: false
+    flow: column
+    color: gray
+    row: 2
+    col: 0
+    blocks:
+      - {id: ct_y, kind: input, label: "CT slice Y", sub: "HU −1000…1000 → −1…1"}
+      - {id: sobel_y, kind: input, label: "Sobel edge S(Y)", sub: "fixed filter · 1×256²"}
+
+  - id: enc_b
+    label: "TRAINING ONLY · not used at test time"
+    sub: "CT ENCODER E_B · same design as E_A, its own weights · 3.08 M"
+    sub_style: title
+    color: orange
+    dashed: true
+    row: 2
+    col: 1
+    caption: "the CT slice is picked at random: not the same patient as the MRI (unpaired)"
+    blocks:
+      - {id: plus_b, kind: circle, label: "+"}
+      - {id: bdown1, label: Down1, sub: "64·128²", shrink: 0.77, width: 0.9}
+      - {id: bdown2, label: Down2, sub: "128·64²", shrink: 0.59, width: 1.05}
+      - {id: bdown3, label: Down3, sub: "256·32²", shrink: 0.45, width: 1.25}
+      - {id: bres1, label: Res1, sub: "256·32²", shrink: 0.45, width: 1.25}
+      - {id: bres2, label: Res2, sub: "256·32²", shrink: 0.45, width: 1.25}
+      - id: mu_b
+        kind: card
+        label: "μ head"
+        sub: "256·32²"
+        lines:
+          - {text: "μ only", weight: bold, size: name}
+          - "conv 1×1 · 256 → 256"
+          - "σ fixed at 1"
+
+  - id: zb_col
+    frame: false
+    color: orange
+    row: 2
+    col: 2
+    blocks:
+      - id: z_b
+        kind: latent
+        dashed: true
+        label: z_B
+        lines:
+          - {text: "256 × 32 × 32", weight: bold, size: name}
+          - "z = μ + ε"
+          - {text: "training only", size: small, fill: muted}
+
+  - id: train_heads
+    frame: false
+    flow: row
+    color: orange
+    dashed: true
+    row: 2
+    col: 3
+    blocks:
+      - id: dec_a
+        kind: panel
+        label: "MRI DECODER D_A"
+        lines:
+          - "same design as D_B, own weights · 2.80 M"
+          - "z_A → MRI rebuilt · z_B → fake MRI"
+          - {text: "training only", size: small, fill: muted}
+      - id: judges
+        kind: panel
+        label: "JUDGES Dis_A (MRI) · Dis_B (CT)"
+        lines:
+          - "PatchGAN · spectral norm · 0.66 M each"
+          - "4×4 convs: 2 → 64 → 128 → 256 → 1"
+          - {text: "31×31 real-or-fake scores · training only", size: small, fill: muted}
+
+arrows:
+  - {from: mri_x, to: plus_a, route: curve, head: false, color: gray}
+  - {from: sobel_x, to: plus_a, route: curve, head: false, color: gray}
+  - {from: plus_a, to: down1, color: teal}
+  - {from: down1, to: down2, color: teal}
+  - {from: down2, to: down3, color: teal}
+  - {from: down3, to: res1, color: teal}
+  - {from: res1, to: res2, color: teal}
+  - {from: res2, to: mu_a, color: teal}
+  - {from: mu_a, to: z_a, color: teal}
+  - {from: z_a, to: kl_a, dashed: true, head: false, color: pink}
+  - {from: ct_y, to: plus_b, route: curve, head: false, color: gray}
+  - {from: sobel_y, to: plus_b, route: curve, head: false, color: gray}
+  - {from: plus_b, to: bdown1, color: orange, dashed: true}
+  - {from: bdown1, to: bdown2, color: orange, dashed: true}
+  - {from: bdown2, to: bdown3, color: orange, dashed: true}
+  - {from: bdown3, to: bres1, color: orange, dashed: true}
+  - {from: bres1, to: bres2, color: orange, dashed: true}
+  - {from: bres2, to: mu_b, color: orange, dashed: true}
+  - {from: mu_b, to: z_b, color: orange, dashed: true}
+  - {from: z_b, to: kl_b, dashed: true, head: false, color: pink}
+  - {from: z_a, to: z_b, dashed: true, head: false, color: gray}
+  - {from: z_a, to: din, label: z_A, color: teal, sw: 2.4}
+  - {from: z_b, to: din, label: z_B, color: orange, dashed: true, sw: 2.3}
+  - {from: din, to: dres1, color: purple}
+  - {from: dres1, to: dres2, color: purple}
+  - {from: dres2, to: up1, color: purple}
+  - {from: up1, to: up2, color: purple}
+  - {from: up2, to: up3, color: purple}
+  - {from: up3, to: coarse, color: teal, sw: 2.2, route: curve}
+  - {from: up3, to: edge, color: teal, sw: 2.2, route: curve}
+  - {from: coarse, to: dis_b, label: "fake CT → Dis_B", color: orange, dashed: true, head: false}
+  - {from: z_b, to: dec_a, color: orange, dashed: true}
+
+notes:
+  - id: ch_a
+    kind: callout
+    label: "2 ch"
+    attach: plus_a
+    place: below
+  - id: ch_b
+    kind: callout
+    label: "2 ch"
+    attach: plus_b
+    place: below
+  - id: kl_a
+    kind: loss
+    label: "0.01 · KL"
+    attach: z_a
+    place: above
+  - id: kl_b
+    kind: loss
+    label: "0.01 · KL"
+    attach: z_b
+    place: below
+  - id: zcount
+    kind: callout
+    tone: warn
+    label: "262,144 numbers"
+    text: "2× the input size"
+    attach: z_a
+    place: below
+  - id: shared
+    kind: note
+    label: "one shared latent space (UNIT idea)"
+    dashed: true
+    row: 1
+    col: 1
+    halign: center
+    lines:
+      - "no loss compares z_A and z_B directly;"
+      - "swapping decoders + GAN + cycle tie them"
+  - id: dis_b
+    kind: callout
+    label: "from z_B it rebuilds the real CT"
+    text: "test output → Stage 2 diffusion"
+    attach: edge
+    place: below
+  - id: test
+    kind: note
+    label: "AT TEST TIME · MRI only (convert)"
+    color: teal
+    row: 3
+    col: 0
+    colspan: 3
+    fill_cell: true
+    lines:
+      - {text: "MRI X + S(X) → E_A → z_A = μ (no noise) → D_B → coarse CT + CT edge map → Stage 2", weight: bold}
+      - "E_B, D_A and both judges are not used · 5.88 M params on this path"
+      - "weights: EMA copy in best_stage1.pth, picked by the best val SSIM"
+  - id: losses
+    kind: legend
+    label: "LOSSES · Stage 1 (encoders + decoders)"
+    row: 3
+    col: 3
+    fill_cell: true
+    items:
+      - label: "1 · Rebuild your own image  ×10"
+        text: "L1(MRI → MRI) + L1(CT → CT), image + edge · + 0.01·KL"
+      - label: "2 · GAN: fool the judges  ×1"
+        text: |
+          BCE on fake CT (Dis_B) and fake MRI (Dis_A)
+          judges learn with their own Adam, same lr
+      - label: "3 · Cycle: MRI → CT → MRI and CT → MRI → CT  ×10"
+        text: "L1 back to the start image · + 0.01·KL"
+      - label: "4 · Rotation: turn 90°, convert, turn back  ×10"
+        text: "must equal the normal fake · image path + latent path"
+    footer: "No paired MRI-vs-CT loss: λ_sup = 0 in this config (unpaired)"
+    footer_color: warn
+    lines:
+      - {text: "encoders + decoders learn from 1 + 2 + 3 + 4, summed; KL = ½·mean(μ²)", fill: muted}
+    key:
+      - {label: "MRI → CT test path", color: teal}
+      - {label: "training only", color: orange, dashed: true}
+      - {label: "CT decoder", color: purple}
+      - {label: "loss terms", color: pink}

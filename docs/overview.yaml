@@ -1,0 +1,42 @@
+# Drawn by sketchgram itself. The README shows the PNG this file produces.
+title: sketchgram
+star: true
+style:
+  palette: pastel
+  font: virgil
+  text_size: large
+  seed: 4
+groups:
+  - id: spec
+    label: a YAML spec
+    color: gray
+    blocks:
+      - {id: groups, label: groups, sub: coloured}
+      - {id: blocks, label: blocks, sub: "shrink · hatch"}
+      - {id: arrows, label: arrows, sub: routed}
+  - id: lib
+    label: sketchgram.render
+    color: teal
+    blocks:
+      - id: check
+        kind: card
+        label: validate
+        lines: ["pydantic", "JSON schema"]
+      - id: lay
+        kind: card
+        label: layout
+        lines: ["rows of blocks", "arrows around them"]
+      - {id: pen, label: draw, sub: "Virgil + Mali", shrink: 0.72}
+  - id: out
+    label: the picture
+    color: purple
+    blocks:
+      - {id: svg, label: SVG, sub: fonts inside}
+      - {id: png, label: PNG, sub: CairoSVG, shrink: 0.75}
+arrows:
+  - {from: arrows, to: check, label: spec}
+  - {from: pen, to: svg, label: render}
+notes:
+  - kind: loss
+    label: no model in the loop
+    text: the same spec and seed always draw the same picture
