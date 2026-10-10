@@ -30,6 +30,64 @@ sketchgram --schema
 
 If a field is wrong, the message names it. `groups.0.color` and `arrows.1.from` are easier to fix than a stack trace.
 
+## From an MCP client
+
+Same drawing, over stdio, so a client can ask for a picture. The server does not call a model. It is an optional extra:
+
+```bash
+pip install 'sketchgram[mcp]'
+sketchgram-mcp
+```
+
+or, without installing it yourself:
+
+```bash
+uvx --from 'sketchgram[mcp]' sketchgram-mcp
+```
+
+The tools are `render_diagram` (YAML string or an object, png or svg), `validate_spec`, `list_styles`, and `get_spec_schema`.
+
+### Claude Desktop
+
+Paste this into `claude_desktop_config.json` (Settings → Developer → Edit Config):
+
+```json
+{
+  "mcpServers": {
+    "sketchgram": {
+      "command": "uvx",
+      "args": ["--from", "sketchgram[mcp]", "sketchgram-mcp"]
+    }
+  }
+}
+```
+
+### Cursor
+
+Same block, in `~/.cursor/mcp.json` or the project's `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "sketchgram": {
+      "command": "uvx",
+      "args": ["--from", "sketchgram[mcp]", "sketchgram-mcp"]
+    }
+  }
+}
+```
+
+### Any other stdio client
+
+```json
+{
+  "command": "uvx",
+  "args": ["--from", "sketchgram[mcp]", "sketchgram-mcp"]
+}
+```
+
+If the extra is already installed, `command` can be `sketchgram-mcp` and `args` can be empty.
+
 ## A spec
 
 ```yaml
