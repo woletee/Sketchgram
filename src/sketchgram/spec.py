@@ -21,7 +21,8 @@ class SpecError(ValueError):
 
 
 class SpecModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    # loc_by_alias so a bad `from:` is reported as `from`, which is what the YAML says.
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, loc_by_alias=True)
 
 
 class Style(SpecModel):
@@ -135,40 +136,44 @@ class Diagram(SpecModel):
 
     @model_validator(mode="after")
     def _cross_check(self) -> Diagram:
-        ids: list[str] = []
-        for group in self.groups:
-            ids.append(group.id)
-            ids.extend(block.id for block in group.blocks)
-        for note in self.notes:
-            if note.id:
-                ids.append(note.id)
-        seen: set[str] = set()
-        for ident in ids:
+        seen: dict[str, str] = {}
+
+        def claim(ident: str, where: str) -> None:
             if ident in seen:
-                raise ValueError(f"duplicate id {ident!r}")
-            seen.add(ident)
-        for arrow in self.arrows:
-            _check_color(arrow.color, "arrow color")
+                raise ValueError(f"{where}: duplicate id {ident!r} (already used at {seen[ident]})")
+            seen[ident] = where
+
+        for gi, group in enumerate(self.groups):
+            claim(group.id, f"groups.{gi}.id")
+            for bi, block in enumerate(group.blocks):
+                claim(block.id, f"groups.{gi}.blocks.{bi}.id")
+        for ni, note in enumerate(self.notes):
+            if note.id:
+                claim(note.id, f"notes.{ni}.id")
+        for ai, arrow in enumerate(self.arrows):
+            _check_color(arrow.color, f"arrows.{ai}.color")
             if arrow.src not in seen:
-                raise ValueError(f"arrow starts at unknown id {arrow.src!r}")
+                raise ValueError(f"arrows.{ai}.from: arrow starts at unknown id {arrow.src!r}")
             if arrow.to not in seen:
-                raise ValueError(f"arrow ends at unknown id {arrow.to!r}")
-        for note in self.notes:
-            _check_color(note.footer_color, "footer_color", allow_warn=True)
+                raise ValueError(f"arrows.{ai}.to: arrow ends at unknown id {arrow.to!r}")
+        for ni, note in enumerate(self.notes):
+            _check_color(note.footer_color, f"notes.{ni}.footer_color", allow_warn=True)
             if note.attach and note.attach not in seen:
-                raise ValueError(f"note attaches to unknown id {note.attach!r}")
+                raise ValueError(f"notes.{ni}.attach: note attaches to unknown id {note.attach!r}")
             if note.attach and note.attach == note.id:
-                raise ValueError(f"note {note.id!r} cannot attach to itself")
+                raise ValueError(f"notes.{ni}.attach: note {note.id!r} cannot attach to itself")
             if note.attach and (note.row is not None or note.col is not None):
-                raise ValueError(f"note {note.id or note.label!r} has both attach and a grid cell")
-            for line in note.lines:
+                raise ValueError(
+                    f"notes.{ni}: note {note.id or note.label!r} has both attach and a grid cell"
+                )
+            for li, line in enumerate(note.lines):
                 if isinstance(line, TextLine):
-                    _check_color(line.fill, "line fill", allow_tokens=True)
-        for group in self.groups:
-            for block in group.blocks:
-                for line in block.lines:
+                    _check_color(line.fill, f"notes.{ni}.lines.{li}.fill", allow_tokens=True)
+        for gi, group in enumerate(self.groups):
+            for bi, block in enumerate(group.blocks):
+                for li, line in enumerate(block.lines):
                     if isinstance(line, TextLine):
-                        _check_color(line.fill, "line fill", allow_tokens=True)
+                        _check_color(line.fill, f"groups.{gi}.blocks.{bi}.lines.{li}.fill", allow_tokens=True)
         return self
 
 

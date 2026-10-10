@@ -1,0 +1,79 @@
+# A small variational autoencoder. The encoder shrinks, the decoder grows back.
+title: Variational autoencoder
+star: true
+style:
+  palette: pastel
+  font: virgil
+  text_size: medium
+  seed: 11
+groups:
+  - id: data
+    label: data
+    color: gray
+    row: 0
+    col: 0
+    valign: center
+    blocks:
+      - {id: x, kind: input, label: x, sub: "one image"}
+  - id: enc
+    label: encoder
+    sub: q(z | x)
+    color: teal
+    row: 0
+    col: 1
+    blocks:
+      - {id: e1, label: E1, sub: "64", shrink: 1}
+      - {id: e2, label: E2, sub: "32", shrink: 0.74}
+      - {id: e3, label: E3, sub: "16", shrink: 0.5}
+  - id: heads
+    label: heads
+    color: orange
+    row: 0
+    col: 2
+    flow: column
+    valign: center
+    blocks:
+      - {id: mu, kind: card, label: μ, lines: ["mean"]}
+      - {id: sig, kind: card, label: σ, lines: ["std"]}
+  - id: samp
+    label: sample
+    color: pink
+    row: 0
+    col: 3
+    valign: center
+    blocks:
+      - {id: z, kind: latent, label: z, lines: ["μ + σ · ε"]}
+  - id: dec
+    label: decoder
+    sub: p(x | z)
+    color: purple
+    row: 0
+    col: 4
+    blocks:
+      - {id: d1, label: D1, sub: "16", shrink: 0.5}
+      - {id: d2, label: D2, sub: "32", shrink: 0.74}
+      - {id: d3, label: D3, sub: "64", shrink: 1}
+  - id: rec
+    label: reconstruction
+    color: gray
+    row: 0
+    col: 5
+    valign: center
+    blocks:
+      - {id: xhat, kind: output, label: x hat, sub: "same shape as x"}
+arrows:
+  - {from: x, to: enc}
+  - {from: enc, to: mu}
+  - {from: enc, to: sig}
+  - {from: mu, to: z}
+  - {from: sig, to: z}
+  - {from: z, to: dec}
+  - {from: dec, to: xhat}
+notes:
+  - kind: loss
+    label: β · KL
+    text: "q(z|x) stays near N(0, I). Reconstruction is x hat against x."
+    row: 1
+    col: 0
+    colspan: 6
+    halign: center
