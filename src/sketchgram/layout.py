@@ -459,7 +459,9 @@ def _note_shape(note: Note) -> str:
 def _measure_note(note: Note, index: int, m: SimpleNamespace, fonts: FontBook, primary: str, pal: dict) -> Box:
     shape = _note_shape(note)
     swatch = pal[note.color] if note.color else (pal["pink"] if note.kind == "loss" else pal["gray"])
-    ident = note.id or f"_note{index}"
+    # A leading "#" cannot match the spec id pattern, so a generated id
+    # cannot overwrite a block the user named `_note0`.
+    ident = note.id or f"#{index}"
     fill, stroke, sw, rx = "#ffffff", "#999999", 1.6, 12.0
     dash = "6 5" if note.dashed else None
     hatch = False
@@ -957,9 +959,10 @@ def _emit_block(box: Box, m: SimpleNamespace) -> None:
         _emit_named_sub(box, block.label, _split_body(block.sub), m, INK)
     elif box.kind == "output":
         _emit_named_sub(box, block.label, _split_body(block.sub), m, swatch.get("dark", INK))
-    elif box.kind == "circle" and block.label:
-        size = m.name if len(block.label) <= 2 else m.text
-        _add(box, cx, box.cy + size * 0.36, block.label, size, "middle", "bold", box.stroke)
+    elif box.kind == "circle":
+        label = block.label or "+"
+        size = m.name if len(label) <= 2 else m.text
+        _add(box, cx, box.cy + size * 0.36, label, size, "middle", "bold", box.stroke)
 
 
 def _emit_subs(box: Box, lines: list[str], m: SimpleNamespace) -> None:

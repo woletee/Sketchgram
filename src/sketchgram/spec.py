@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal, Mapping, Union
 
@@ -67,10 +68,10 @@ class Group(SpecModel):
     # "title" draws `sub` as a second section heading; "muted" keeps it as a quiet line.
     sub_style: Literal["muted", "title"] = "muted"
     flow: Literal["row", "column"] = "row"
-    row: int | None = Field(default=None, ge=0)
-    col: int | None = Field(default=None, ge=0)
-    colspan: int = Field(default=1, ge=1)
-    rowspan: int = Field(default=1, ge=1)
+    row: int | None = Field(default=None, ge=0, le=64)
+    col: int | None = Field(default=None, ge=0, le=64)
+    colspan: int = Field(default=1, ge=1, le=32)
+    rowspan: int = Field(default=1, ge=1, le=32)
     halign: Literal["start", "center", "end"] = "start"
     valign: Literal["start", "center", "end"] | None = None
     fill_cell: bool = False
@@ -114,10 +115,10 @@ class Note(SpecModel):
     place: Literal["above", "below", "left", "right"] = "above"
     shape: Literal["auto", "card", "pill", "text", "circle", "output"] = "auto"
     dashed: bool = False
-    row: int | None = Field(default=None, ge=0)
-    col: int | None = Field(default=None, ge=0)
-    colspan: int = Field(default=1, ge=1)
-    rowspan: int = Field(default=1, ge=1)
+    row: int | None = Field(default=None, ge=0, le=64)
+    col: int | None = Field(default=None, ge=0, le=64)
+    colspan: int = Field(default=1, ge=1, le=32)
+    rowspan: int = Field(default=1, ge=1, le=32)
     halign: Literal["start", "center", "end"] = "start"
     valign: Literal["start", "center", "end"] | None = None
     fill_cell: bool = False
@@ -152,6 +153,8 @@ class Diagram(SpecModel):
                 claim(note.id, f"notes.{ni}.id")
         for ai, arrow in enumerate(self.arrows):
             _check_color(arrow.color, f"arrows.{ai}.color")
+            if arrow.src == arrow.to:
+                raise ValueError(f"arrows.{ai}.from: arrow {arrow.src!r} cannot point at itself")
             if arrow.src not in seen:
                 raise ValueError(f"arrows.{ai}.from: arrow starts at unknown id {arrow.src!r}")
             if arrow.to not in seen:
@@ -213,12 +216,20 @@ def schema_path() -> Path:
     return Path(__file__).resolve().parent / "diagram.schema.json"
 
 
-def load_spec(spec: Diagram | Mapping[str, Any] | str | Path) -> Diagram:
-    """Accept a Diagram, a dict, a YAML/JSON string, or a path to a spec file."""
+def load_spec(
+    spec: Diagram | Mapping[str, Any] | str | Path,
+    *,
+    allow_paths: bool = True,
+) -> Diagram:
+    """Accept a Diagram, a dict, a YAML/JSON string, or a path to a spec file.
+
+    `allow_paths` is for the CLI. The MCP tools pass False so a one-line
+    string is always a document, never a file on the machine.
+    """
     if isinstance(spec, Diagram):
         return spec
     try:
-        data = _coerce(spec)
+        data = _coerce(spec, allow_paths=allow_paths)
         if data is None:
             data = {}
         if not isinstance(data, Mapping):
@@ -232,21 +243,23 @@ def load_spec(spec: Diagram | Mapping[str, Any] | str | Path) -> Diagram:
         raise SpecError(str(exc)) from exc
 
 
-def _coerce(spec: Mapping[str, Any] | str | Path) -> Any:
+def _coerce(spec: Mapping[str, Any] | str | Path, *, allow_paths: bool) -> Any:
     if isinstance(spec, Mapping):
         return spec
     if isinstance(spec, Path):
+        if not allow_paths:
+            raise SpecError("spec must be a mapping or a YAML string")
         return _load_path(spec)
     if isinstance(spec, str):
         # A multiline string is a document. Only short, single-line values are paths.
-        if "\n" not in spec and len(spec) < 4096:
+        if allow_paths and "\n" not in spec and len(spec) < 4096:
             path = Path(spec)
             if path.is_file():
                 return _load_path(path)
             if spec.endswith((".yaml", ".yml", ".json")):
                 raise SpecError(f"spec file not found: {spec}")
         try:
-            return yaml.safe_load(spec)
+            return yaml.load(spec, Loader=_SpecLoader)
         except yaml.YAMLError as exc:
             raise SpecError(f"could not parse spec as YAML: {exc}") from exc
     raise SpecError(f"spec must be a dict, YAML string, or path, not {type(spec).__name__}")
@@ -260,9 +273,40 @@ def _load_path(path: Path) -> Any:
         except json.JSONDecodeError as exc:
             raise SpecError(f"could not parse {path} as JSON: {exc}") from exc
     try:
-        return yaml.safe_load(text)
+        return yaml.load(text, Loader=_SpecLoader)
     except yaml.YAMLError as exc:
         raise SpecError(f"could not parse {path} as YAML: {exc}") from exc
+
+
+# YAML 1.1 would turn "no" into false, "010" into octal 8, and "1:30" into 90.
+_DROP_TAGS = {
+    "tag:yaml.org,2002:bool",
+    "tag:yaml.org,2002:timestamp",
+    "tag:yaml.org,2002:int",
+    "tag:yaml.org,2002:float",
+}
+_DECIMAL_INT = re.compile(r"^[-+]?(?:0|[1-9][0-9]*)$")
+_DECIMAL_FLOAT = re.compile(
+    r"^(?:"
+    r"[-+]?(?:[0-9][0-9]*)\.[0-9]*(?:[eE][-+][0-9]+)?"
+    r"|[-+]?(?:[0-9][0-9]*)(?:[eE][-+][0-9]+)"
+    r"|\.[0-9]+(?:[eE][-+][0-9]+)?"
+    r"|[-+]?\.(?:inf|Inf|INF)"
+    r"|\.(?:nan|NaN|NAN)"
+    r")$"
+)
+
+
+class _SpecLoader(yaml.SafeLoader):
+    pass
+
+
+_SpecLoader.yaml_implicit_resolvers = {
+    key: [(tag, pattern) for tag, pattern in rows if tag not in _DROP_TAGS]
+    for key, rows in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_SpecLoader.add_implicit_resolver("tag:yaml.org,2002:int", _DECIMAL_INT, list("-+0123456789"))
+_SpecLoader.add_implicit_resolver("tag:yaml.org,2002:float", _DECIMAL_FLOAT, list("-+0123456789."))
 
 
 # Re-exported so callers can see the legal palette names next to the schema.

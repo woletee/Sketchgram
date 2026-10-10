@@ -350,7 +350,9 @@ class Draw:
                     sw + 0.3,
                 )
 
-    def _rough_circle(self, cx: float, cy: float, r: float, stroke: str, sw: float = 1.8) -> None:
+    def _rough_circle(
+        self, cx: float, cy: float, r: float, stroke: str, sw: float = 1.8, dash: str | None = None
+    ) -> None:
         for k, opac in ((0, 1.0), (1, 0.55)):
             a0 = self.rng.uniform(0, 2 * math.pi)
             pts = [
@@ -360,7 +362,7 @@ class Draw:
                 )
                 for i in range(16)
             ]
-            self._stroke(self._smooth(pts), stroke, sw if k == 0 else sw - 0.6, None, opac)
+            self._stroke(self._smooth(pts), stroke, sw if k == 0 else sw - 0.6, dash, opac)
 
     def circle_label(
         self,
