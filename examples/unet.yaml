@@ -1,0 +1,71 @@
+# Encoder down the left, decoder up the right, skips across the gap.
+title: U-Net
+star: true
+style:
+  palette: pastel
+  font: virgil
+  text_size: medium
+  seed: 21
+groups:
+  - id: src
+    frame: false
+    row: 0
+    col: 0
+    halign: center
+    blocks:
+      - {id: xin, kind: input, label: image, sub: "H × W"}
+  - id: dst
+    frame: false
+    row: 0
+    col: 2
+    halign: center
+    blocks:
+      - {id: yout, kind: output, label: mask, sub: "H × W"}
+  - id: enc
+    label: encoder
+    sub: channels double on the way down
+    color: teal
+    row: 1
+    col: 0
+    flow: column
+    blocks:
+      - {id: e1, label: "64", sub: conv, shrink: 1, width: 2.3}
+      - {id: e2, label: "128", sub: conv, shrink: 0.84, width: 1.85}
+      - {id: e3, label: "256", sub: conv, shrink: 0.68, width: 1.4}
+      - {id: e4, label: "512", sub: conv, shrink: 0.54, width: 1.05}
+  - id: mid
+    label: bottleneck
+    color: orange
+    row: 1
+    col: 1
+    valign: end
+    blocks:
+      - {id: bot, label: "1024", sub: conv, shrink: 0.5, width: 1.35}
+  - id: dec
+    label: decoder
+    sub: skips join on the way up
+    color: purple
+    row: 1
+    col: 2
+    flow: column
+    blocks:
+      - {id: d1, label: "64", sub: up, shrink: 1, width: 2.3}
+      - {id: d2, label: "128", sub: up, shrink: 0.84, width: 1.85}
+      - {id: d3, label: "256", sub: up, shrink: 0.68, width: 1.4}
+      - {id: d4, label: "512", sub: up, shrink: 0.54, width: 1.05}
+arrows:
+  - {from: xin, to: enc}
+  - {from: e4, to: bot}
+  - {from: bot, to: d4}
+  - {from: dec, to: yout}
+  - {from: e1, to: d1, label: skip}
+  - {from: e2, to: d2, label: skip}
+  - {from: e3, to: d3, label: skip}
+notes:
+  - kind: note
+    label: the long arrows are the skips
+    text: "each decoder block sees the encoder map from the same scale"
+    row: 2
+    col: 0
+    colspan: 3
+    halign: center

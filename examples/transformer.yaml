@@ -1,0 +1,68 @@
+# Encoder stack on top, decoder underneath, one arrow for the memory.
+title: Transformer
+star: true
+style:
+  palette: pastel
+  font: virgil
+  text_size: medium
+  seed: 8
+groups:
+  - id: source
+    label: source
+    color: gray
+    row: 0
+    col: 0
+    valign: center
+    blocks:
+      - {id: tokens, kind: input, label: tokens, sub: "the sentence"}
+  - id: enc
+    label: encoder × N
+    color: teal
+    row: 0
+    col: 1
+    blocks:
+      - {id: mha, kind: card, label: attention, lines: ["multi-head"]}
+      - {id: enorm, kind: card, label: add + norm, lines: ["residual"]}
+      - {id: ffn, kind: card, label: feed forward, lines: ["two linears"]}
+      - {id: enorm2, kind: card, label: add + norm, lines: ["residual"]}
+  - id: target
+    label: target
+    color: gray
+    row: 1
+    col: 0
+    valign: center
+    blocks:
+      - {id: shifted, kind: input, label: shifted, sub: "tokens so far"}
+  - id: dec
+    label: decoder × N
+    color: purple
+    row: 1
+    col: 1
+    blocks:
+      - {id: masked, kind: card, label: masked attn, lines: ["causal"]}
+      - {id: dnorm, kind: card, label: add + norm, lines: ["residual"]}
+      - {id: cross, kind: card, label: cross-attn, lines: ["reads encoder"]}
+      - {id: dffn, kind: card, label: feed forward, lines: ["two linears"]}
+      - {id: dnorm2, kind: card, label: add + norm, lines: ["residual"]}
+  - id: head
+    label: output
+    color: orange
+    row: 1
+    col: 2
+    rowspan: 1
+    valign: center
+    blocks:
+      - {id: words, kind: output, label: next tokens, sub: softmax}
+arrows:
+  - {from: tokens, to: enc}
+  - {from: enc, to: dec, label: memory}
+  - {from: shifted, to: dec}
+  - {from: dec, to: words}
+notes:
+  - kind: loss
+    label: cross-entropy
+    text: "the next token, against the ones the decoder was allowed to see"
+    row: 2
+    col: 0
+    colspan: 3
+    halign: center

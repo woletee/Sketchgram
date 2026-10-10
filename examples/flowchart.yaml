@@ -1,0 +1,44 @@
+# A plain training flowchart. The dashed arrow is the loop back for another epoch.
+title: When to ship a checkpoint
+style:
+  palette: pastel
+  font: virgil
+  text_size: medium
+  seed: 5
+groups:
+  - id: prep
+    label: prepare
+    color: gray
+    blocks:
+      - {id: load, kind: card, label: load data, lines: ["images and labels"]}
+      - {id: split, kind: card, label: split, lines: ["train and val"]}
+  - id: fit
+    label: fit
+    color: teal
+    blocks:
+      - {id: epoch, kind: card, label: train, lines: ["forward, loss, step"]}
+      - {id: val, kind: card, label: validate, lines: ["held-out set"]}
+  - id: gate
+    label: decide
+    color: orange
+    valign: center
+    blocks:
+      - {id: ask, kind: card, label: "good enough?", lines: ["has val loss stalled?"]}
+  - id: keep
+    label: keep
+    color: purple
+    blocks:
+      - {id: save, kind: card, label: save, lines: ["best weights"]}
+      - {id: ship, kind: output, label: ship, sub: "the checkpoint"}
+arrows:
+  - {from: load, to: split}
+  - {from: split, to: epoch}
+  - {from: epoch, to: val}
+  - {from: val, to: ask}
+  - {from: ask, to: save, label: "yes"}
+  - {from: ask, to: epoch, label: "not yet", dashed: true, route: curve}
+  - {from: save, to: ship}
+notes:
+  - kind: note
+    label: the dashed arrow is the loop
+    text: "if the val loss is still falling, train another epoch"
