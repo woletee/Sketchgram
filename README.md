@@ -1,6 +1,6 @@
 # sketchgram
 
-I got tired of dragging boxes around when I wanted a sketch of a model. sketchgram takes a short YAML spec and draws it in the loose, hand-drawn style I use for architecture notes.
+sketchgram takes a short YAML spec and draws it in the loose, hand-drawn style I use for architecture notes.
 
 ![sketchgram, drawn from docs/overview.yaml](docs/overview.png)
 
