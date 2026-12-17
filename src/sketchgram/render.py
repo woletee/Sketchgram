@@ -100,6 +100,17 @@ def _point_cairocffi_at_msys2() -> None:
                 os.add_dll_directory(directory)
             except (AttributeError, OSError):
                 pass
+            # cairocffi locates Cairo by bare DLL name, which Windows
+            # no longer resolves via PATH; preloading by full path
+            # registers the module so the later name lookup succeeds.
+            dll = Path(directory) / "libcairo-2.dll"
+            if dll.exists():
+                try:
+                    import ctypes
+
+                    ctypes.CDLL(str(dll))
+                except OSError:
+                    pass
 
 
 def write_bytes(path: Path, data: bytes) -> None:
