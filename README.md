@@ -1,5 +1,10 @@
 # sketchgram
 
+[![PyPI](https://img.shields.io/pypi/v/sketchgram)](https://pypi.org/project/sketchgram/)
+[![Python](https://img.shields.io/pypi/pyversions/sketchgram)](https://pypi.org/project/sketchgram/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Tests](https://github.com/woletee/Sketchgram/actions/workflows/test.yml/badge.svg)](https://github.com/woletee/Sketchgram/actions/workflows/test.yml)
+
 sketchgram takes a short YAML spec and draws it in the loose, hand-drawn style I use for architecture notes.
 
 ![sketchgram, drawn from docs/overview.yaml](docs/overview.png)
@@ -12,20 +17,40 @@ The same rule holds for the whole stack. The library lays the spec out and draws
 
 [`docs/architecture.yaml`](docs/architecture.yaml). CLI, MCP, and the plugin ask. The library validates, places the groups, routes the arrows, and draws with Virgil and Mali. SVG and PNG come out the bottom.
 
+## Playground
+
+**Try it in the browser: <https://woletee.github.io/Sketchgram/>** — edit the YAML, watch the drawing follow, download SVG or PNG, share the spec as a link. The real renderer runs in the tab (Python via Pyodide); nothing you type leaves your browser. The link goes live with the first GitHub Pages deploy from `main`.
+
+To preview it from a checkout:
+
+```bash
+python scripts/build_playground.py
+python -m http.server --directory playground 8000
+# open http://localhost:8000/
+```
+
+[`playground/README.md`](playground/README.md) has the details.
+
 ## Install
 
 Python 3.10 or newer.
 
 ```bash
-pip install -e .
+pip install sketchgram
 ```
 
-PNG needs Cairo on the machine (`libcairo`), because rasterising goes through CairoSVG. The SVG already has the fonts embedded, so it looks the same on a machine that does not have them installed.
-
-The MCP server is an extra. Install it when you want the server or the plugin:
+That draws SVG, with the fonts embedded, so it looks the same on a machine that does not have them installed. PNG is an extra, because rasterising goes through CairoSVG and needs the Cairo system library:
 
 ```bash
-pip install -e '.[mcp]'
+pip install 'sketchgram[png]'
+```
+
+On macOS that is `brew install cairo` first; on Debian or Ubuntu, `sudo apt install libcairo2`. On Windows, install a Cairo runtime or stay with SVG.
+
+The MCP server is an extra too (it carries the PNG extra, since it returns PNG by default). Install it when you want the server or the plugin:
+
+```bash
+pip install 'sketchgram[mcp]'
 ```
 
 ## Draw one
@@ -87,7 +112,7 @@ pip install 'sketchgram[mcp]'
 sketchgram-mcp
 ```
 
-or, once the package is on an index:
+or, without installing anything first:
 
 ```bash
 uvx --from 'sketchgram[mcp]' sketchgram-mcp
@@ -179,6 +204,19 @@ The specs in [`examples/`](examples/) are what the pictures below were drawn fro
 ![When to ship a checkpoint](examples/flowchart.png)
 
 [`examples/flowchart.yaml`](examples/flowchart.yaml)
+
+## Development
+
+From a checkout:
+
+```bash
+git clone https://github.com/woletee/Sketchgram.git
+cd Sketchgram
+pip install -e '.[dev]'
+pytest
+```
+
+`[dev]` installs pytest and the MCP extra. PNG tests need the Cairo system library, as above. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
 
 ## Fonts
 

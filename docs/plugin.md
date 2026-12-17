@@ -32,8 +32,10 @@ plugin/
 The launcher tries `import sketchgram` first. It only falls back to the checkout when the missing module is `sketchgram`. Any other import error is raised as itself. If the fallback runs, it puts the checkout's `src/` on the path. The parent of `plugin/` has to be the repo for that path to work. Either way, install the extra first:
 
 ```bash
-pip install -e '.[mcp]'
+pip install 'sketchgram[mcp]'
 ```
+
+(From a checkout, `pip install -e '.[mcp]'` is the same thing.)
 
 ## Claude Code
 

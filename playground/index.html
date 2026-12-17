@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sketchgram playground — hand-drawn architecture diagrams from YAML</title>
+<meta name="description" content="Edit a short YAML spec and watch sketchgram draw a hand-drawn ML architecture diagram, live in your browser. No install, no model in the loop.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='22' width='84' height='56' rx='10' fill='%23fdfaf2' stroke='%232b2620' stroke-width='6'/%3E%3Cpath d='M22 62 L42 38 L58 56 L78 34' fill='none' stroke='%230f766e' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <h1>sketchgram</h1>
+    <p class="tagline">a short YAML spec in, a hand-drawn diagram out</p>
+  </div>
+  <nav class="masthead-links">
+    <button class="pip-chip" id="pip-chip" type="button" title="Copy install command">
+      <code>pip install sketchgram</code><span class="pip-copy" id="pip-copy">copy</span>
+    </button>
+    <a class="gh-link" href="https://github.com/woletee/Sketchgram">GitHub&nbsp;↗</a>
+  </nav>
+</header>
+
+<main class="layout">
+  <section class="stage-column" aria-label="Diagram preview">
+    <div class="stage-toolbar">
+      <div class="toolbar-group" role="group" aria-label="Download and share">
+        <button id="download-svg" type="button">↓ SVG</button>
+        <button id="download-png" type="button">↓ PNG</button>
+        <button id="copy-link" type="button">copy share link</button>
+      </div>
+    </div>
+    <div class="sheet" id="sheet">
+      <div class="drawing" id="drawing" aria-live="polite"></div>
+    </div>
+    <p class="status" id="status" role="status">warming up Python…</p>
+    <div class="boot-error" id="boot-error" hidden>
+      <p id="boot-error-text">The renderer could not start.</p>
+      <button id="retry-boot" type="button">try again</button>
+    </div>
+    <div class="spec-error" id="spec-error" hidden>
+      <p class="spec-error-title">That spec does not draw yet:</p>
+      <pre id="spec-error-text"></pre>
+    </div>
+  </section>
+
+  <section class="editor-column" aria-label="YAML spec editor">
+    <div class="examples" id="examples" role="group" aria-label="Examples"></div>
+    <div class="editor-toolbar">
+      <div class="toolbar-group" role="group" aria-label="Style">
+        <button id="new-wobble" type="button" title="Randomise style.seed">new wobble</button>
+        <span class="font-switch" role="group" aria-label="Hand font">
+          <button id="font-virgil" type="button" aria-pressed="true">Virgil</button>
+          <button id="font-mali" type="button" aria-pressed="false">Mali</button>
+        </span>
+      </div>
+      <span class="editor-hint">edit the spec — the drawing follows</span>
+    </div>
+    <div class="editor" id="editor">
+      <div class="gutter" id="gutter" aria-hidden="true">1</div>
+      <textarea id="spec" spellcheck="false" autocomplete="off" autocapitalize="off"
+        aria-label="YAML diagram spec"></textarea>
+    </div>
+    <p class="footnote">
+      The real sketchgram renderer runs in this tab (Python via Pyodide) —
+      the same code as <code>pip install sketchgram</code>. Nothing you type
+      leaves your browser; the share link carries the spec in its URL.
+    </p>
+  </section>
+</main>
+
+<footer class="colophon">
+  <span>sketchgram <span id="version"></span> · MIT · fonts Virgil &amp; Mali (OFL)</span>
+  <a href="https://github.com/woletee/Sketchgram/blob/main/docs/spec.md">spec reference ↗</a>
+</footer>
+
+<script src="bundle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

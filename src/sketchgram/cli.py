@@ -63,7 +63,7 @@ def run(argv: list[str] | None = None) -> int:
         render_file(spec_path, output, seed=args.seed, scale=args.scale)
     except SpecError as exc:
         return _fail(explain(exc))
-    except (OSError, ValueError) as exc:
+    except (OSError, RuntimeError, ValueError) as exc:
         return _fail(str(exc))
     return 0
 
@@ -107,7 +107,7 @@ def watch(
                     render_file(spec_path, output, seed=seed, scale=scale)
                 except SpecError as exc:
                     _fail(explain(exc))
-                except (OSError, ValueError) as exc:
+                except (OSError, RuntimeError, ValueError) as exc:
                     _fail(str(exc))
                 else:
                     print(f"wrote {output}", file=sys.stderr)

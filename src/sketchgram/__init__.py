@@ -9,7 +9,7 @@ from sketchgram.palettes import COLORS, PALETTES
 from sketchgram.render import render, render_png
 from sketchgram.spec import Diagram, SpecError, json_schema, load_spec, schema_path
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "COLORS",

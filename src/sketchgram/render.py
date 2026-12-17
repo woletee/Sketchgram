@@ -11,6 +11,16 @@ from sketchgram.fonts import activate_fontconfig, font_book
 from sketchgram.layout import Box, Label, Scene, layout_diagram
 from sketchgram.spec import Diagram, load_spec
 
+PNG_EXTRA_HINT = (
+    "PNG output needs the png extra (CairoSVG, plus the Cairo system library):\n"
+    "  pip install 'sketchgram[png]'\n"
+    "SVG output works without it."
+)
+
+
+class PngUnavailableError(RuntimeError):
+    """PNG was asked for, but CairoSVG or the Cairo library is not installed."""
+
 
 def render(spec: Diagram | dict | str | Path) -> str:
     """Draw `spec` (a dict, a YAML/JSON string, or a path) and return an SVG document."""
@@ -28,8 +38,11 @@ def render_png(
 ) -> bytes:
     """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
     svg = render(spec)
+    try:
+        import cairosvg
+    except (ImportError, OSError):
+        raise PngUnavailableError(PNG_EXTRA_HINT) from None
     conf = activate_fontconfig()
-    import cairosvg
 
     previous = os.environ.get("FONTCONFIG_FILE")
     os.environ["FONTCONFIG_FILE"] = str(conf)
@@ -39,6 +52,10 @@ def render_png(
             scale=scale,
             background_color="white",
         )
+    except OSError as exc:
+        if "cairo" in str(exc).lower():
+            raise PngUnavailableError(PNG_EXTRA_HINT) from None
+        raise
     finally:
         if previous is None:
             os.environ.pop("FONTCONFIG_FILE", None)
