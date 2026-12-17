@@ -143,6 +143,7 @@ def activate_fontconfig() -> Path:
 
     _publish(dest / "Virgil.ttf", save_virgil)
     _publish(dest / "Mali-Regular.ttf", lambda tmp: shutil.copyfile(MALI_PATH, tmp))
+    _register_windows_fonts(dest / "Virgil.ttf", dest / "Mali-Regular.ttf")
     conf = dest / "fonts.conf"
     text = (
         '<?xml version="1.0"?>\n'
@@ -191,3 +192,24 @@ def _publish(path: Path, write) -> None:
     finally:
         if tmp.exists():
             tmp.unlink()
+
+
+def _register_windows_fonts(*paths: Path) -> None:
+    """Make the bundled faces visible to Cairo's Win32 font backend.
+
+    fontconfig (FONTCONFIG_FILE) covers Linux/macOS; on Windows Cairo
+    may consult GDI instead, which only sees registered fonts.
+    FR_PRIVATE keeps the registration scoped to this process.
+    """
+    import sys
+
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        gdi32 = ctypes.windll.gdi32
+        for path in paths:
+            gdi32.AddFontResourceExW(str(path), 0x10, None)
+    except (AttributeError, OSError):
+        pass
