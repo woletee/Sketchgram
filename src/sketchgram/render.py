@@ -3,13 +3,25 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from sketchgram.draw import Draw, coord
 from sketchgram.fonts import activate_fontconfig, font_book
 from sketchgram.layout import Box, Label, Scene, layout_diagram
 from sketchgram.spec import Diagram, load_spec
+
+PNG_EXTRA_HINT = (
+    "PNG output needs the png extra (CairoSVG, plus the Cairo system library):\n"
+    "  pip install 'sketchgram[png]'\n"
+    "SVG output works without it."
+)
+
+
+class PngUnavailableError(RuntimeError):
+    """PNG was asked for, but CairoSVG or the Cairo library is not installed."""
 
 
 def render(spec: Diagram | dict | str | Path) -> str:
@@ -27,18 +39,31 @@ def render_png(
     scale: float = 2.0,
 ) -> bytes:
     """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
-    svg = render(spec)
+    diagram = load_spec(spec)
+    fonts = font_book()
+    svg = _draw(layout_diagram(diagram, fonts), fonts, text_as_paths=True)
+    # Fonts first: FONTCONFIG_FILE is only honoured if fontconfig has
+    # not initialised yet, which loading Cairo may already trigger.
     conf = activate_fontconfig()
-    import cairosvg
-
     previous = os.environ.get("FONTCONFIG_FILE")
     os.environ["FONTCONFIG_FILE"] = str(conf)
     try:
+        try:
+            with _cairo_dll_visible():
+                import cairosvg
+        except (ImportError, OSError) as exc:
+            raise PngUnavailableError(
+                f"{PNG_EXTRA_HINT}\n(underlying error: {exc})"
+            ) from None
         png = cairosvg.svg2png(
             bytestring=svg.encode("utf-8"),
             scale=scale,
             background_color="white",
         )
+    except OSError as exc:
+        if "cairo" in str(exc).lower():
+            raise PngUnavailableError(PNG_EXTRA_HINT) from None
+        raise
     finally:
         if previous is None:
             os.environ.pop("FONTCONFIG_FILE", None)
@@ -47,6 +72,70 @@ def render_png(
     if dest is not None:
         Path(dest).write_bytes(png)
     return png
+
+
+@contextmanager
+def _cairo_dll_visible():
+    """On Windows, help cairocffi find an MSYS2-installed Cairo.
+
+    cairocffi locates Cairo by bare DLL name through
+    ctypes.util.find_library, which does not search MSYS2's bin
+    directory (the usual Windows Cairo install), and Python's DLL
+    search no longer follows PATH. So: register the directory, preload
+    the DLL by full path, and answer find_library('cairo...') with that
+    path for the duration of the import. Directories come from
+    CAIROCFFI_DLL_DIRECTORIES when set, else common MSYS2 locations.
+    """
+    if sys.platform != "win32":
+        yield
+        return
+    configured = os.environ.get("CAIROCFFI_DLL_DIRECTORIES")
+    if configured:
+        directories = configured.split(os.pathsep)
+    else:
+        candidates = [
+            Path(r"C:\msys64\ucrt64\bin"),
+            Path(r"C:\msys64\mingw64\bin"),
+            Path(r"C:\msys64\clang64\bin"),
+        ]
+        directories = [
+            str(p) for p in candidates if (p / "libcairo-2.dll").exists()
+        ]
+        if directories:
+            os.environ["CAIROCFFI_DLL_DIRECTORIES"] = os.pathsep.join(directories)
+    dll = None
+    for directory in directories:
+        if directory and Path(directory).is_dir():
+            try:
+                os.add_dll_directory(directory)
+            except (AttributeError, OSError):
+                pass
+            candidate = Path(directory) / "libcairo-2.dll"
+            if dll is None and candidate.exists():
+                dll = candidate
+                try:
+                    import ctypes
+
+                    ctypes.CDLL(str(dll))
+                except OSError:
+                    pass
+    if dll is None:
+        yield
+        return
+    import ctypes.util
+
+    original = ctypes.util.find_library
+
+    def find_library(name):
+        if name and "cairo" in name:
+            return str(dll)
+        return original(name)
+
+    ctypes.util.find_library = find_library
+    try:
+        yield
+    finally:
+        ctypes.util.find_library = original
 
 
 def write_bytes(path: Path, data: bytes) -> None:
@@ -66,8 +155,8 @@ def write_bytes(path: Path, data: bytes) -> None:
             tmp.unlink()
 
 
-def _draw(scene: Scene, fonts) -> str:
-    draw = Draw(scene.seed, fonts, scene.primary)
+def _draw(scene: Scene, fonts, text_as_paths: bool = False) -> str:
+    draw = Draw(scene.seed, fonts, scene.primary, text_as_paths=text_as_paths)
     draw.add(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{scene.width}" height="{scene.height}" '
         f'viewBox="0 0 {scene.width} {scene.height}">'

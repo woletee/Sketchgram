@@ -83,6 +83,8 @@ class Box:
     chips: list[Chip] = field(default_factory=list)
     above: float = 0.0
     below: float = 0.0
+    label_lines: list[str] = field(default_factory=list)
+    sub_lines: list[str] = field(default_factory=list)
     rotate: float | None = None
     pivot: tuple[float, float] | None = None
     source: object | None = None
@@ -184,6 +186,7 @@ def layout_diagram(diagram: Diagram, fonts: FontBook) -> Scene:
     notes = [it.box for it in items if it.box.kind != "group"] + floating
     arrows = _route(diagram.arrows, nodes, frames + blocks + notes, m, fonts, primary)
     _fit_arrows(items, floating, arrows, m, header, fonts, primary)
+    _fit_labels(items, floating, arrows, m, header, fonts, primary)
     frames = [it.box for it in items if it.box.kind == "group"]
     blocks = [child for it in items for child in it.children]
     notes = [it.box for it in items if it.box.kind != "group"] + floating
@@ -207,10 +210,10 @@ def layout_diagram(diagram: Diagram, fonts: FontBook) -> Scene:
 
 
 # ---------------------------------------------------------------- measurement
-def _above(has_label: bool, m: SimpleNamespace) -> float:
-    if not has_label:
+def _above(n_lines: int, m: SimpleNamespace) -> float:
+    if n_lines <= 0:
         return 0.0
-    return 12 + m.name * 0.92
+    return 12 + m.name * 0.92 + (n_lines - 1) * (m.name + 6)
 
 
 def _below(n_lines: int, m: SimpleNamespace) -> float:
@@ -257,6 +260,57 @@ def _split_body(text: str | None) -> list[str]:
     return text.splitlines() or [text]
 
 
+def _wrap_line(
+    text: str, fonts: FontBook, primary: str, size: float, max_width: float
+) -> list[str]:
+    """Greedy word wrap; a single over-long word breaks by character."""
+    if fonts.measure(text, primary, size) <= max_width:
+        return [text]
+    lines: list[str] = []
+    current = ""
+    for word in text.split():
+        pieces = [word]
+        if fonts.measure(word, primary, size) > max_width:
+            pieces = []
+            chunk = ""
+            for ch in word:
+                if chunk and fonts.measure(chunk + ch, primary, size) > max_width:
+                    pieces.append(chunk)
+                    chunk = ch
+                else:
+                    chunk += ch
+            if chunk:
+                pieces.append(chunk)
+        for piece in pieces:
+            trial = f"{current} {piece}" if current else piece
+            if current and fonts.measure(trial, primary, size) > max_width:
+                lines.append(current)
+                current = piece
+            else:
+                current = trial
+    if current:
+        lines.append(current)
+    return lines or [text]
+
+
+def _caption_lines(
+    text: str | None,
+    fonts: FontBook,
+    primary: str,
+    size: float,
+    max_width: float,
+) -> list[str]:
+    """Outside captions (bar/card labels, subs), wrapped so they stay on the page."""
+    lines: list[str] = []
+    for line in _split_body(text):
+        lines.extend(_wrap_line(line, fonts, primary, size, max_width))
+    return lines
+
+
+def _caption_max(m: SimpleNamespace, body_w: float = 0.0) -> float:
+    return max(m.card_min * 1.7, body_w)
+
+
 def _measure_block(block: Block, group: Group, m: SimpleNamespace, fonts: FontBook, primary: str, pal: dict) -> Box:
     swatch = pal[group.color]
     kind = block.kind
@@ -266,6 +320,7 @@ def _measure_block(block: Block, group: Group, m: SimpleNamespace, fonts: FontBo
         dashed = group.dashed if block.dashed is None else block.dashed
     hatch = (kind == "bar") if block.hatch is None else block.hatch
     sub_lines = _split_body(block.sub)
+    label_lines: list[str] = []
     mul = block.width or 1.0
     fill, stroke, sw, rx = swatch["fill"], swatch["stroke"], 1.6, 8.0
     above = below = 0.0
@@ -273,7 +328,9 @@ def _measure_block(block: Block, group: Group, m: SimpleNamespace, fonts: FontBo
     if kind == "bar":
         body_w = max(30.0, m.bar_w * mul)
         body_h = max(m.bar_min, m.bar_h * block.shrink)
-        above = _above(bool(block.label), m)
+        label_lines = _caption_lines(block.label, fonts, primary, m.name, _caption_max(m, body_w))
+        sub_lines = _caption_lines(block.sub, fonts, primary, m.small, _caption_max(m, body_w))
+        above = _above(len(label_lines), m)
         below = _below(len(sub_lines), m)
         rx = 8
     elif kind == "card":
@@ -281,7 +338,9 @@ def _measure_block(block: Block, group: Group, m: SimpleNamespace, fonts: FontBo
         body_w = max(m.card_min * mul, _widest(lines, fonts, primary, m) + 36)
         n = max(1, len(lines))
         body_h = 36 + _text_size("text", m) + (n - 1) * m.line_gap
-        above = _above(bool(block.label), m)
+        label_lines = _caption_lines(block.label, fonts, primary, m.name, _caption_max(m, body_w))
+        sub_lines = _caption_lines(block.sub, fonts, primary, m.small, _caption_max(m, body_w))
+        above = _above(len(label_lines), m)
         below = _below(len(sub_lines), m)
         rx = 12
         hatch = False
@@ -312,6 +371,7 @@ def _measure_block(block: Block, group: Group, m: SimpleNamespace, fonts: FontBo
         n = max(2, len(lines))
         body_h = max(m.bar_h * 0.58, 28 + n * (m.line_gap * 0.92))
         fill, stroke, sw, rx = "#ffffff", swatch["dark"], 3.0 if not dashed else 2.6, 12
+        sub_lines = _caption_lines(block.sub, fonts, primary, m.small, _caption_max(m, body_w))
         below = _below(len(sub_lines), m)
         hatch = False
     elif kind == "output":
@@ -345,6 +405,8 @@ def _measure_block(block: Block, group: Group, m: SimpleNamespace, fonts: FontBo
         hatch=hatch and kind == "bar",
         above=above,
         below=below,
+        label_lines=label_lines,
+        sub_lines=sub_lines if kind in ("bar", "card", "latent") else [],
         source=block,
         paint=swatch,
     )
@@ -613,14 +675,15 @@ def _occupancy(box: Box, fonts: FontBook, primary: str, m: SimpleNamespace) -> l
     block = box.source
     if not isinstance(block, Block):
         return rects
-    if box.kind in ("bar", "card") and block.label:
-        width = fonts.measure(block.label, primary, m.name)
-        top = box.y - 12 - m.name * 0.82
-        rects.append((box.cx - width / 2, top, box.cx + width / 2, top + m.name * 1.05))
-    if box.kind in ("bar", "card", "latent") and block.sub:
+    if box.kind in ("bar", "card") and box.label_lines:
+        width = max(fonts.measure(line, primary, m.name) for line in box.label_lines)
+        top = box.y - 12 - m.name * 0.82 - (len(box.label_lines) - 1) * (m.name + 6)
+        height = m.name * 1.05 + (len(box.label_lines) - 1) * (m.name + 6)
+        rects.append((box.cx - width / 2, top, box.cx + width / 2, top + height))
+    if box.kind in ("bar", "card", "latent") and box.sub_lines:
         baseline = box.bottom + m.small * 0.95
         step = m.small + 8
-        for index, line in enumerate(_split_body(block.sub)):
+        for index, line in enumerate(box.sub_lines):
             width = fonts.measure(line, primary, m.small)
             base = baseline + index * step
             top = base - m.small * 0.82
@@ -665,6 +728,7 @@ def _relax_captions(
                 child.y += shift
         moved = True
     return moved
+
 
 
 # ---------------------------------------------------------------- placement
@@ -936,9 +1000,11 @@ def _emit_block(box: Box, m: SimpleNamespace) -> None:
     swatch = box.paint or {}
     cx = box.cx
     if box.kind in ("bar", "card"):
-        if block.label:
-            _add(box, cx, box.y - 12, block.label, m.name, "middle", "bold", swatch.get("dark", INK))
-        _emit_subs(box, _split_body(block.sub), m)
+        lines = box.label_lines or ([block.label] if block.label else [])
+        for index, line in enumerate(lines):
+            y = box.y - 12 - (len(lines) - 1 - index) * (m.name + 6)
+            _add(box, cx, y, line, m.name, "middle", "bold", swatch.get("dark", INK))
+        _emit_subs(box, box.sub_lines, m)
         if box.kind == "card":
             rows = [_line_tuple(ln, "text", "normal", "ink") for ln in block.lines]
             _emit_rows(box, rows, m, swatch, m.line_gap)
@@ -954,7 +1020,7 @@ def _emit_block(box: Box, m: SimpleNamespace) -> None:
             rows.append((block.label, "name", "bold", "dark"))
         rows.extend(_line_tuple(ln, "text", "normal", "ink") for ln in block.lines)
         _emit_rows(box, rows, m, swatch, m.line_gap * 0.92)
-        _emit_subs(box, _split_body(block.sub), m)
+        _emit_subs(box, box.sub_lines, m)
     elif box.kind == "input":
         _emit_named_sub(box, block.label, _split_body(block.sub), m, INK)
     elif box.kind == "output":
@@ -1497,6 +1563,48 @@ def _fit_arrows(items, floating, arrows: list[Routed], m, header: float, fonts: 
         )
 
 
+def _fit_labels(items, floating, arrows: list[Routed], m, header: float, fonts: FontBook, primary: str) -> None:
+    """Shift the picture when an outside caption would leave the page.
+
+    Bar/card labels and subs are centred on their block, so a long one on
+    the first block used to run off the left edge: nothing counted the
+    caption when the group was measured. Wrapping bounds the width; this
+    keeps whatever remains inside the margin. A no-op when every caption
+    already fits, so existing figures keep their coordinates.
+    """
+    labels = [label for box in _all_content(items, floating) for label in box.labels]
+    if not labels:
+        return
+    bounds = [_label_bounds(label, fonts, primary) for label in labels]
+    dx = max(0.0, m.margin - min(b[0] for b in bounds))
+    dy = max(0.0, (m.margin + header) - min(b[1] for b in bounds))
+    if dx < 0.4 and dy < 0.4:
+        return
+    for item in items:
+        _move_box(item.box, dx, dy)
+        for child in item.children:
+            _move_box(child, dx, dy)
+    for box in floating:
+        _move_box(box, dx, dy)
+    for index, arrow in enumerate(arrows):
+        label = arrow.label
+        if label is not None:
+            label = Label(
+                label.x + dx, label.y + dy, label.text, label.size, label.anchor,
+                label.weight, label.fill, label.rotate,
+                None if label.pivot is None else (label.pivot[0] + dx, label.pivot[1] + dy),
+                label.halo,
+            )
+        arrows[index] = Routed(
+            d=_translate_path(arrow.d, dx, dy),
+            color=arrow.color,
+            sw=arrow.sw,
+            dash=arrow.dash,
+            marker=arrow.marker,
+            label=label,
+        )
+
+
 def _chrome(diagram, m, fonts, primary, boxes, header, arrows: list[Routed] | None = None):
     del header
     margin = m.margin
@@ -1506,6 +1614,11 @@ def _chrome(diagram, m, fonts, primary, boxes, header, arrows: list[Routed] | No
     sub_w = fonts.measure(diagram.subtitle, primary, m.text) + 18 if diagram.subtitle else 0.0
     badge_w = fonts.measure(diagram.badge, primary, m.name) + 48 if diagram.badge else 0.0
     extra_r = extra_b = 0.0
+    for box in boxes:
+        for label in box.labels:
+            _x1, _y1, x2, y2 = _label_bounds(label, fonts, primary)
+            extra_r = max(extra_r, x2)
+            extra_b = max(extra_b, y2)
     if arrows:
         xs, ys = _arrow_extrema(arrows, fonts, primary)
         if xs:

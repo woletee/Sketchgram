@@ -1,6 +1,6 @@
 {
   "name": "sketchgram",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Turn model code or a short description into a hand-drawn architecture diagram. The drawing stays local.",
   "author": {
     "name": "woletee"

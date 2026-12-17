@@ -9,13 +9,13 @@ pip install 'sketchgram[mcp]'
 sketchgram-mcp
 ```
 
-or, once the package is on an index you can install from:
+or, without installing anything first:
 
 ```bash
 uvx --from 'sketchgram[mcp]' sketchgram-mcp
 ```
 
-This repo is not published that way yet. From a checkout, `python -m sketchgram.mcp_server` is the same process, after `pip install -e '.[mcp]'`. The plugin bundle's launcher is `plugin/bin/sketchgram-mcp`, which tries the installed package and then the checkout next to `plugin/`.
+From a checkout, `python -m sketchgram.mcp_server` is the same process, after `pip install -e '.[mcp]'`. The plugin bundle's launcher is `plugin/bin/sketchgram-mcp`, which tries the installed package and then the checkout next to `plugin/`.
 
 ## Tools
 

@@ -37,8 +37,8 @@ def _main():
                 raise
     sys.stderr.write(
         "sketchgram-mcp needs the library and the mcp extra.\n"
-        "From this repo: pip install -e '.[mcp]'\n"
-        "Once the package is on an index: uvx --from 'sketchgram[mcp]' sketchgram-mcp\n"
+        "pip install 'sketchgram[mcp]'\n"
+        "or: uvx --from 'sketchgram[mcp]' sketchgram-mcp\n"
     )
     raise SystemExit(1)
 

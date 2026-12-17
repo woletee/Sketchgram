@@ -146,3 +146,17 @@ def test_png_font_setup_does_not_follow_a_shared_temp_symlink(tmp_path: Path):
     assert victim.read_text(encoding="utf-8") == "keep"
     assert os.environ.get("FONTCONFIG_FILE") == before
     conf.unlink()
+
+
+def test_png_without_the_extra_says_how_to_install_it(monkeypatch):
+    import sys
+
+    import pytest
+
+    from sketchgram.render import PngUnavailableError
+
+    monkeypatch.setitem(sys.modules, "cairosvg", None)
+    with pytest.raises(PngUnavailableError, match=r"sketchgram\[png\]"):
+        render_png(TINY)
+    # SVG never needed Cairo in the first place.
+    assert render(TINY).startswith("<svg")

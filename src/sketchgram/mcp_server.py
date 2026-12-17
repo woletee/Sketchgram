@@ -126,7 +126,7 @@ def build_server():
             png = render_png(diagram, scale=scale)
         except ToolError:
             raise
-        except (OSError, ValueError) as exc:
+        except (OSError, RuntimeError, ValueError) as exc:
             raise ToolError(str(exc)) from exc
         if output_path:
             _write_output(_output_path(output_path, ".png", ToolError), png, ToolError)

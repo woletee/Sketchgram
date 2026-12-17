@@ -28,7 +28,8 @@ def coord(value: float, places: int = 1) -> str:
 
 
 class Draw:
-    def __init__(self, seed: int, fonts: FontBook, primary: str) -> None:
+    def __init__(self, seed: int, fonts: FontBook, primary: str, text_as_paths: bool = False) -> None:
+        self.text_as_paths = text_as_paths
         self.rng = random.Random(seed)
         self.fonts = fonts
         self.primary = primary
@@ -225,11 +226,26 @@ class Draw:
                 if weight == "bold"
                 else ""
             )
-            self.add(
-                f'<text x="{coord(x0)}" y="{coord(y)}" font-family="{chr(39) + fam + chr(39)}" '
-                f'font-size="{coord(size)}" fill="{fill}"{bold} xml:space="preserve">'
-                f"{escape(chunk)}</text>"
-            )
+            if self.text_as_paths:
+                d, upm = self.fonts.outline_path(chunk, fam)
+                if d:
+                    scale = size / upm
+                    stroke = (
+                        f' stroke="{fill}" stroke-width="{coord(upm * 0.05, 2)}"'
+                        ' stroke-linejoin="round"'
+                        if weight == "bold"
+                        else ""
+                    )
+                    self.add(
+                        f'<path transform="translate({coord(x0, 2)} {coord(y, 2)}) '
+                        f'scale({scale:.6f} {-scale:.6f})" d="{d}" fill="{fill}"{stroke}/>'
+                    )
+            else:
+                self.add(
+                    f'<text x="{coord(x0)}" y="{coord(y)}" font-family="{chr(39) + fam + chr(39)}" '
+                    f'font-size="{coord(size)}" fill="{fill}"{bold} xml:space="preserve">'
+                    f"{escape(chunk)}</text>"
+                )
             x0 += w
 
     def lines(
