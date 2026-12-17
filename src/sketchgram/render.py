@@ -39,7 +39,9 @@ def render_png(
     scale: float = 2.0,
 ) -> bytes:
     """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
-    svg = render(spec)
+    diagram = load_spec(spec)
+    fonts = font_book()
+    svg = _draw(layout_diagram(diagram, fonts), fonts, text_as_paths=True)
     # Fonts first: FONTCONFIG_FILE is only honoured if fontconfig has
     # not initialised yet, which loading Cairo may already trigger.
     conf = activate_fontconfig()
@@ -153,8 +155,8 @@ def write_bytes(path: Path, data: bytes) -> None:
             tmp.unlink()
 
 
-def _draw(scene: Scene, fonts) -> str:
-    draw = Draw(scene.seed, fonts, scene.primary)
+def _draw(scene: Scene, fonts, text_as_paths: bool = False) -> str:
+    draw = Draw(scene.seed, fonts, scene.primary, text_as_paths=text_as_paths)
     draw.add(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{scene.width}" height="{scene.height}" '
         f'viewBox="0 0 {scene.width} {scene.height}">'

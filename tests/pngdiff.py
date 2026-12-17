@@ -7,16 +7,20 @@ import zlib
 def assert_same_png(fresh: bytes, committed: bytes, label: str) -> None:
     """Fail fast. Pytest's default bytes diff of a figure takes tens of minutes.
 
-    Exact bytes on the platform that produced the committed file; other
-    platforms' Cairo builds antialias slightly differently, so there the
-    pixels must merely match closely (same size, near-identical image).
+    The committed files were rendered as hinted text; PNGs now draw
+    glyph outlines (see FontBook.outline_path), which antialias
+    slightly differently, and each platform's Cairo differs a little
+    more. Measured outline-vs-committed across all 12 figures: mean
+    pixel diff <= 1.10, <= 1.35% of channels differing by >16. A wrong
+    (fallback) font measured mean >= 2.4 on the same figures, so the
+    bounds below pass rasterisation noise and still catch that.
     """
     if fresh == committed:
         return
     fw, fh = _size(fresh)
     cw, ch = _size(committed)
     stats = _pixel_stats(fresh, committed) if (fw, fh) == (cw, ch) else None
-    if stats is not None and stats[0] < 1.0 and stats[1] < 0.01:
+    if stats is not None and stats[0] < 1.6 and stats[1] < 0.02:
         return
     detail = f", mean pixel diff {stats[0]:.3f}, {stats[1]:.2%} pixels differ" if stats else ""
     raise AssertionError(

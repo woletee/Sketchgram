@@ -34,6 +34,8 @@ _IF_MISSING = {"★": "*", "☆": "*"}
 def _load_face(path: Path) -> dict:
     font = TTFont(path)
     return {
+        "font": font,
+        "glyphs": font.getGlyphSet(),
         "cmap": font.getBestCmap() or {},
         "hmtx": font["hmtx"].metrics,
         "upm": font["head"].unitsPerEm,
@@ -96,6 +98,36 @@ class FontBook:
     def measure(self, text: str, primary: str, size: float) -> float:
         text = self.normalize(text, primary)
         return sum(self.width(ch, self.font_for(ch, primary), size) for ch in text)
+
+    def outline_path(self, text: str, family: str) -> tuple[str, int]:
+        """Glyph outlines for `text` as an SVG path, in font units.
+
+        PNG rendering draws these paths instead of <text>: Cairo's font
+        lookup is platform-dependent (fontconfig on Linux, Quartz/GDI
+        elsewhere) and silently falls back to a default face when the
+        bundled hand fonts are not registered with that stack, so the
+        same diagram came out in the wrong font on macOS/Windows.
+        Outlines rasterise identically everywhere.
+        """
+        face = self.faces[family]
+        cache = face.setdefault("outlines", {})
+        if text in cache:
+            return cache[text], face["upm"]
+        from fontTools.pens.svgPathPen import SVGPathPen
+        from fontTools.pens.transformPen import TransformPen
+
+        pen = SVGPathPen(face["glyphs"])
+        x = 0.0
+        for ch in text:
+            glyph = face["cmap"].get(ord(ch))
+            if glyph and ch != " ":
+                face["glyphs"][glyph].draw(
+                    TransformPen(pen, (1, 0, 0, 1, x, 0))
+                )
+            x += face["hmtx"][glyph][0] if glyph else face["upm"] * 0.3
+        d = pen.getCommands()
+        cache[text] = d
+        return d, face["upm"]
 
     def face_css(self) -> str:
         rules = []
