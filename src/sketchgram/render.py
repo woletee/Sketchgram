@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -38,6 +39,7 @@ def render_png(
 ) -> bytes:
     """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
     svg = render(spec)
+    _point_cairocffi_at_msys2()
     try:
         import cairosvg
     except (ImportError, OSError):
@@ -64,6 +66,26 @@ def render_png(
     if dest is not None:
         Path(dest).write_bytes(png)
     return png
+
+
+def _point_cairocffi_at_msys2() -> None:
+    """On Windows, help cairocffi find an MSYS2-installed Cairo.
+
+    Python's DLL search no longer follows PATH for dependencies, so a
+    Cairo installed via MSYS2 (the usual Windows route) is invisible
+    unless its bin directory is named in CAIROCFFI_DLL_DIRECTORIES.
+    Respect a value the user already set.
+    """
+    if sys.platform != "win32" or os.environ.get("CAIROCFFI_DLL_DIRECTORIES"):
+        return
+    candidates = [
+        Path(r"C:\msys64\ucrt64\bin"),
+        Path(r"C:\msys64\mingw64\bin"),
+        Path(r"C:\msys64\clang64\bin"),
+    ]
+    found = [str(p) for p in candidates if (p / "libcairo-2.dll").exists()]
+    if found:
+        os.environ["CAIROCFFI_DLL_DIRECTORIES"] = os.pathsep.join(found)
 
 
 def write_bytes(path: Path, data: bytes) -> None:
