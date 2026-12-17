@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from sketchgram.draw import Draw, coord
@@ -39,9 +40,9 @@ def render_png(
 ) -> bytes:
     """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
     svg = render(spec)
-    _point_cairocffi_at_msys2()
     try:
-        import cairosvg
+        with _cairo_dll_visible():
+            import cairosvg
     except (ImportError, OSError) as exc:
         raise PngUnavailableError(
             f"{PNG_EXTRA_HINT}\n(underlying error: {exc})"
@@ -70,15 +71,20 @@ def render_png(
     return png
 
 
-def _point_cairocffi_at_msys2() -> None:
+@contextmanager
+def _cairo_dll_visible():
     """On Windows, help cairocffi find an MSYS2-installed Cairo.
 
-    Python's DLL search no longer follows PATH for dependencies, so a
-    Cairo installed via MSYS2 (the usual Windows route) is invisible
-    unless its bin directory is named in CAIROCFFI_DLL_DIRECTORIES.
-    Respect a value the user already set.
+    cairocffi locates Cairo by bare DLL name through
+    ctypes.util.find_library, which does not search MSYS2's bin
+    directory (the usual Windows Cairo install), and Python's DLL
+    search no longer follows PATH. So: register the directory, preload
+    the DLL by full path, and answer find_library('cairo...') with that
+    path for the duration of the import. Directories come from
+    CAIROCFFI_DLL_DIRECTORIES when set, else common MSYS2 locations.
     """
     if sys.platform != "win32":
+        yield
         return
     configured = os.environ.get("CAIROCFFI_DLL_DIRECTORIES")
     if configured:
@@ -94,23 +100,39 @@ def _point_cairocffi_at_msys2() -> None:
         ]
         if directories:
             os.environ["CAIROCFFI_DLL_DIRECTORIES"] = os.pathsep.join(directories)
+    dll = None
     for directory in directories:
         if directory and Path(directory).is_dir():
             try:
                 os.add_dll_directory(directory)
             except (AttributeError, OSError):
                 pass
-            # cairocffi locates Cairo by bare DLL name, which Windows
-            # no longer resolves via PATH; preloading by full path
-            # registers the module so the later name lookup succeeds.
-            dll = Path(directory) / "libcairo-2.dll"
-            if dll.exists():
+            candidate = Path(directory) / "libcairo-2.dll"
+            if dll is None and candidate.exists():
+                dll = candidate
                 try:
                     import ctypes
 
                     ctypes.CDLL(str(dll))
                 except OSError:
                     pass
+    if dll is None:
+        yield
+        return
+    import ctypes.util
+
+    original = ctypes.util.find_library
+
+    def find_library(name):
+        if name and "cairo" in name:
+            return str(dll)
+        return original(name)
+
+    ctypes.util.find_library = find_library
+    try:
+        yield
+    finally:
+        ctypes.util.find_library = original
 
 
 def write_bytes(path: Path, data: bytes) -> None:
