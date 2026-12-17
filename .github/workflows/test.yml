@@ -34,16 +34,6 @@ jobs:
           install: mingw-w64-ucrt-x86_64-cairo
       - name: Install sketchgram
         run: pip install -e '.[dev]'
-      - name: Debug Cairo DLL (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          CAIROCFFI_DLL_DIRECTORIES: ${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin
-        run: |
-          Write-Host "DLL dir: $env:CAIROCFFI_DLL_DIRECTORIES"
-          Get-ChildItem "$env:CAIROCFFI_DLL_DIRECTORIES\libcairo*" -ErrorAction Continue
-          python -c "import os, ctypes; d=os.environ['CAIROCFFI_DLL_DIRECTORIES']; os.add_dll_directory(d); print(ctypes.CDLL(os.path.join(d, 'libcairo-2.dll')))"
-          python -c "import cairocffi; print('cairocffi ok', cairocffi.cairo_version_string())"
       - name: Run pytest
         env:
           # cairocffi finds libcairo-2.dll here; PATH alone is not
