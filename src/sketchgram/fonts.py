@@ -147,8 +147,8 @@ def activate_fontconfig() -> Path:
     text = (
         '<?xml version="1.0"?>\n'
         "<fontconfig>\n"
-        f"  <dir>{dest}</dir>\n"
-        f"  <cachedir>{cache}</cachedir>\n"
+        f"  <dir>{dest.as_posix()}</dir>\n"
+        f"  <cachedir>{cache.as_posix()}</cachedir>\n"
         "</fontconfig>\n"
     )
     _publish(conf, lambda tmp: tmp.write_text(text, encoding="utf-8"))
@@ -171,7 +171,7 @@ def _font_cache_dir() -> Path:
         raise OSError(f"font cache {dest} is a symlink")
     dest.mkdir(mode=0o700, exist_ok=True)
     os.chmod(dest, 0o700)
-    if dest.stat().st_uid != os.getuid():
+    if hasattr(os, "getuid") and dest.stat().st_uid != os.getuid():
         raise OSError(f"font cache {dest} is not owned by this user")
     return dest
 
