@@ -15,11 +15,13 @@ def assert_same_png(fresh: bytes, committed: bytes, label: str) -> None:
         return
     fw, fh = _size(fresh)
     cw, ch = _size(committed)
-    if (fw, fh) == (cw, ch) and _pixels_close(fresh, committed):
+    stats = _pixel_stats(fresh, committed) if (fw, fh) == (cw, ch) else None
+    if stats is not None and stats[0] < 1.0 and stats[1] < 0.01:
         return
+    detail = f", mean pixel diff {stats[0]:.3f}, {stats[1]:.2%} pixels differ" if stats else ""
     raise AssertionError(
         f"{label}: rendered {fw}x{fh} ({len(fresh)} bytes), "
-        f"committed {cw}x{ch} ({len(committed)} bytes)"
+        f"committed {cw}x{ch} ({len(committed)} bytes){detail}"
     )
 
 
@@ -31,14 +33,14 @@ def _size(png: bytes) -> tuple[int, int]:
     return width, height
 
 
-def _pixels_close(a: bytes, b: bytes) -> bool:
+def _pixel_stats(a: bytes, b: bytes):
     try:
         pa, ca = _decode(a)
         pb, cb = _decode(b)
     except (ValueError, zlib.error, struct.error):
-        return False
+        return None
     if ca != cb or len(pa) != len(pb) or not pa:
-        return False
+        return None
     total = 0
     differing = 0
     for x, y in zip(pa, pb):
@@ -46,8 +48,7 @@ def _pixels_close(a: bytes, b: bytes) -> bool:
         total += d
         if d > 16:
             differing += 1
-    mean = total / len(pa)
-    return mean < 1.0 and differing / len(pa) < 0.01
+    return total / len(pa), differing / len(pa)
 
 
 def _decode(png: bytes) -> tuple[bytes, int]:
