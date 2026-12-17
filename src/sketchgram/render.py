@@ -40,18 +40,19 @@ def render_png(
 ) -> bytes:
     """Rasterise `spec` with CairoSVG. Writes `dest` when it is given and returns the PNG bytes."""
     svg = render(spec)
-    try:
-        with _cairo_dll_visible():
-            import cairosvg
-    except (ImportError, OSError) as exc:
-        raise PngUnavailableError(
-            f"{PNG_EXTRA_HINT}\n(underlying error: {exc})"
-        ) from None
+    # Fonts first: FONTCONFIG_FILE is only honoured if fontconfig has
+    # not initialised yet, which loading Cairo may already trigger.
     conf = activate_fontconfig()
-
     previous = os.environ.get("FONTCONFIG_FILE")
     os.environ["FONTCONFIG_FILE"] = str(conf)
     try:
+        try:
+            with _cairo_dll_visible():
+                import cairosvg
+        except (ImportError, OSError) as exc:
+            raise PngUnavailableError(
+                f"{PNG_EXTRA_HINT}\n(underlying error: {exc})"
+            ) from None
         png = cairosvg.svg2png(
             bytestring=svg.encode("utf-8"),
             scale=scale,

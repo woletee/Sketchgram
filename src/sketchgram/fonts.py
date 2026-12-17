@@ -144,6 +144,8 @@ def activate_fontconfig() -> Path:
     _publish(dest / "Virgil.ttf", save_virgil)
     _publish(dest / "Mali-Regular.ttf", lambda tmp: shutil.copyfile(MALI_PATH, tmp))
     _register_windows_fonts(dest / "Virgil.ttf", dest / "Mali-Regular.ttf")
+    _register_fontconfig_fonts(dest / "Virgil.ttf", dest / "Mali-Regular.ttf")
+    _register_macos_fonts(dest / "Virgil.ttf", dest / "Mali-Regular.ttf")
     conf = dest / "fonts.conf"
     text = (
         '<?xml version="1.0"?>\n'
@@ -211,5 +213,109 @@ def _register_windows_fonts(*paths: Path) -> None:
         gdi32 = ctypes.windll.gdi32
         for path in paths:
             gdi32.AddFontResourceExW(str(path), 0x10, None)
+    except (AttributeError, OSError):
+        pass
+
+
+_fc_lib = None
+
+
+def _register_fontconfig_fonts(*paths: Path) -> None:
+    """Add the bundled faces to fontconfig's live configuration.
+
+    FONTCONFIG_FILE alone is fragile: it is only honoured if fontconfig
+    has not initialised yet, and some Cairo builds initialise it while
+    loading. FcConfigAppFontAddFile registers the files with the
+    already-loaded fontconfig (the same shared library Cairo links),
+    so family lookup finds Virgil/Mali regardless of timing.
+    """
+    global _fc_lib
+    if _fc_lib is not None:
+        return
+    import ctypes
+    import ctypes.util
+    import sys
+
+    candidates: list[str] = []
+    if sys.platform == "win32":
+        dirs = os.environ.get("CAIROCFFI_DLL_DIRECTORIES", "").split(os.pathsep)
+        dirs += [r"C:\msys64\ucrt64\bin", r"C:\msys64\mingw64\bin",
+                 r"C:\msys64\clang64\bin"]
+        candidates += [str(Path(d) / "libfontconfig-1.dll") for d in dirs if d]
+    elif sys.platform == "darwin":
+        candidates += [
+            "/opt/homebrew/lib/libfontconfig.1.dylib",
+            "/usr/local/lib/libfontconfig.1.dylib",
+            "libfontconfig.1.dylib",
+        ]
+    found = ctypes.util.find_library("fontconfig")
+    if found:
+        candidates.append(found)
+    candidates += ["libfontconfig.so.1", "libfontconfig-1.dll"]
+    lib = None
+    for candidate in candidates:
+        try:
+            lib = ctypes.CDLL(candidate)
+            break
+        except OSError:
+            continue
+    if lib is None:
+        return
+    try:
+        lib.FcInit.restype = ctypes.c_int
+        lib.FcConfigAppFontAddFile.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        lib.FcConfigAppFontAddFile.restype = ctypes.c_int
+        lib.FcInit()
+        for path in paths:
+            lib.FcConfigAppFontAddFile(None, str(path).encode("utf-8"))
+    except (AttributeError, OSError):
+        return
+    _fc_lib = lib  # keep the library (and its config) loaded
+
+
+def _register_macos_fonts(*paths: Path) -> None:
+    """Register the bundled faces with CoreText (Cairo's Quartz backend)."""
+    import sys
+
+    if sys.platform != "darwin":
+        return
+    try:
+        import ctypes
+
+        cf = ctypes.CDLL(
+            "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
+        )
+        ct = ctypes.CDLL("/System/Library/Frameworks/CoreText.framework/CoreText")
+        cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+        cf.CFStringCreateWithCString.argtypes = [
+            ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32,
+        ]
+        cf.CFURLCreateWithFileSystemPath.restype = ctypes.c_void_p
+        cf.CFURLCreateWithFileSystemPath.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long, ctypes.c_bool,
+        ]
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+        ct.CTFontManagerRegisterFontsForURL.argtypes = [
+            ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p,
+        ]
+        ct.CTFontManagerRegisterFontsForURL.restype = ctypes.c_bool
+        kCFStringEncodingUTF8 = 0x08000100
+        kCFURLPOSIXPathStyle = 0
+        kCTFontManagerScopeProcess = 1
+        for path in paths:
+            text = cf.CFStringCreateWithCString(
+                None, str(path).encode("utf-8"), kCFStringEncodingUTF8
+            )
+            if not text:
+                continue
+            url = cf.CFURLCreateWithFileSystemPath(
+                None, text, kCFURLPOSIXPathStyle, False
+            )
+            if url:
+                ct.CTFontManagerRegisterFontsForURL(
+                    url, kCTFontManagerScopeProcess, None
+                )
+                cf.CFRelease(url)
+            cf.CFRelease(text)
     except (AttributeError, OSError):
         pass
