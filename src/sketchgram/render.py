@@ -42,8 +42,10 @@ def render_png(
     _point_cairocffi_at_msys2()
     try:
         import cairosvg
-    except (ImportError, OSError):
-        raise PngUnavailableError(PNG_EXTRA_HINT) from None
+    except (ImportError, OSError) as exc:
+        raise PngUnavailableError(
+            f"{PNG_EXTRA_HINT}\n(underlying error: {exc})"
+        ) from None
     conf = activate_fontconfig()
 
     previous = os.environ.get("FONTCONFIG_FILE")
@@ -76,16 +78,28 @@ def _point_cairocffi_at_msys2() -> None:
     unless its bin directory is named in CAIROCFFI_DLL_DIRECTORIES.
     Respect a value the user already set.
     """
-    if sys.platform != "win32" or os.environ.get("CAIROCFFI_DLL_DIRECTORIES"):
+    if sys.platform != "win32":
         return
-    candidates = [
-        Path(r"C:\msys64\ucrt64\bin"),
-        Path(r"C:\msys64\mingw64\bin"),
-        Path(r"C:\msys64\clang64\bin"),
-    ]
-    found = [str(p) for p in candidates if (p / "libcairo-2.dll").exists()]
-    if found:
-        os.environ["CAIROCFFI_DLL_DIRECTORIES"] = os.pathsep.join(found)
+    configured = os.environ.get("CAIROCFFI_DLL_DIRECTORIES")
+    if configured:
+        directories = configured.split(os.pathsep)
+    else:
+        candidates = [
+            Path(r"C:\msys64\ucrt64\bin"),
+            Path(r"C:\msys64\mingw64\bin"),
+            Path(r"C:\msys64\clang64\bin"),
+        ]
+        directories = [
+            str(p) for p in candidates if (p / "libcairo-2.dll").exists()
+        ]
+        if directories:
+            os.environ["CAIROCFFI_DLL_DIRECTORIES"] = os.pathsep.join(directories)
+    for directory in directories:
+        if directory and Path(directory).is_dir():
+            try:
+                os.add_dll_directory(directory)
+            except (AttributeError, OSError):
+                pass
 
 
 def write_bytes(path: Path, data: bytes) -> None:
